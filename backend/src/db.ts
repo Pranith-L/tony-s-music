@@ -20,6 +20,10 @@ export async function findOrCreateGoogleUser(data: {
     },
   });
 
+  if (user?.googleId && user.googleId !== data.googleId) {
+    throw new Error('Google account does not match the linked identity');
+  }
+
   if (!user) {
     user = await prisma.user.create({
       data: {

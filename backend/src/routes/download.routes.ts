@@ -1,10 +1,11 @@
 import { Router, Response } from 'express';
 import crypto from 'crypto';
 import { prisma } from '../prisma.js';
+import { signingSecret } from '../security.js';
 import { authenticateUser, AuthRequest } from '../middleware/auth.js';
 
 const router = Router();
-const DOWNLOAD_SECRET = process.env.DOWNLOAD_TOKEN_SECRET || 'sacred_download_token_secret_key_88990';
+const DOWNLOAD_SECRET = signingSecret('DOWNLOAD_TOKEN_SECRET');
 const TOKEN_EXPIRY_SECONDS = Number(process.env.DOWNLOAD_EXPIRY_SECONDS) || 3600;
 
 // Helper to sign download payload
@@ -20,11 +21,13 @@ function verifyDownloadToken(token: string): { userId: string; trackId: string; 
   if (parts.length !== 2) return null;
   const [data, signature] = parts;
   const expectedSig = crypto.createHmac('sha256', DOWNLOAD_SECRET).update(data).digest('base64url');
-  if (signature !== expectedSig) return null;
+  const supplied = Buffer.from(signature);
+  const expected = Buffer.from(expectedSig);
+  if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return null;
 
   try {
     const payload = JSON.parse(Buffer.from(data, 'base64url').toString('utf8'));
-    if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+    if (!Number.isFinite(payload.exp) || payload.exp <= Math.floor(Date.now() / 1000) || typeof payload.userId !== 'string' || typeof payload.trackId !== 'string') return null;
     return payload;
   } catch {
     return null;
@@ -46,7 +49,7 @@ router.get('/:trackId/request-token', authenticateUser, async (req: AuthRequest,
       return;
     }
 
-    if (!track.isDownloadable) {
+    if (track.status !== 'PUBLISHED' || !track.isDownloadable) {
       res.status(403).json({ error: 'This track is not available for download.' });
       return;
     }
@@ -77,11 +80,7 @@ router.get('/:trackId/request-token', authenticateUser, async (req: AuthRequest,
       },
     });
 
-    const isBackingTrack =
-      track.category === 'Track' ||
-      track.category === 'Studio Track' ||
-      track.titleEnglish.toLowerCase().includes('(track)') ||
-      track.titleTelugu.includes('(ట్రాక్)');
+    const isBackingTrack = track.isTrack || ['track', 'tracks', 'studio track'].includes(track.category.toLowerCase()) || track.titleEnglish.toLowerCase().includes('(track)');
 
     let hasAccess = false;
     if (req.user!.role === 'ADMIN') {
@@ -122,9 +121,9 @@ router.get('/:trackId/request-token', authenticateUser, async (req: AuthRequest,
 });
 
 // 2. Serve the protected audio file using short-lived signed token
-router.get('/serve/:token', async (req, res: Response) => {
+router.get('/serve/:token', async (req: AuthRequest, res: Response) => {
   try {
-    const { token } = req.params;
+    const token = String(req.params.token);
     const verified = verifyDownloadToken(token);
 
     if (!verified) {
@@ -141,6 +140,19 @@ router.get('/serve/:token', async (req, res: Response) => {
       return;
     }
 
+    if (track.status !== 'PUBLISHED' || !track.isDownloadable || !track.rightsConfirmed) {
+      res.status(403).send('This download is unavailable.');
+      return;
+    }
+    const user = await prisma.user.findUnique({ where: { id: verified.userId }, select: { role: true } });
+    const purchase = await prisma.purchase.findFirst({ where: { userId: verified.userId, trackId: track.id, status: 'SUCCESS' } });
+    const subscription = await prisma.subscription.findFirst({ where: { userId: verified.userId, status: 'ACTIVE', currentPeriodEnd: { gt: new Date() } } });
+    const backingTrack = track.isTrack || ['track', 'tracks', 'studio track'].includes(track.category.toLowerCase()) || track.titleEnglish.toLowerCase().includes('(track)');
+    if (!user || (user.role !== 'ADMIN' && !purchase && (backingTrack || !subscription))) {
+      res.status(403).send('Download access has expired or been revoked.');
+      return;
+    }
+    res.setHeader('Cache-Control', 'private, no-store');
     // Sanitize filename for Telugu and English titles
     const safeTitle = track.titleEnglish.replace(/[^a-zA-Z0-9_-]/g, '_');
     const isWav = track.audioUrl.toLowerCase().endsWith('.wav');

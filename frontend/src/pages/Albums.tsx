@@ -50,7 +50,7 @@ export const AlbumsPage: React.FC = () => {
             <Link
               key={album.id}
               to={`/albums/${album.slug}`}
-              className="group p-4 rounded-2xl bg-[#F5F5F7]/80 hover:bg-[#FEE2E2] border border-[#E5E5EA] hover:border-[#FA243C]/50 transition-all duration-300 shadow-lg space-y-3 flex flex-col justify-between"
+              className="group min-w-0 p-3 sm:p-4 rounded-2xl bg-[#F5F5F7]/80 hover:bg-[#FEE2E2] border border-[#E5E5EA] hover:border-[#FA243C]/50 transition-all duration-300 shadow-lg space-y-3 flex flex-col justify-between"
             >
               <div>
                 <div className="relative aspect-square rounded-xl overflow-hidden bg-[#F2F2F7] mb-3 shadow-md border border-[#E5E5EA]">
@@ -69,7 +69,7 @@ export const AlbumsPage: React.FC = () => {
                 </div>
 
                 <div className="space-y-1">
-                  <h2 className="font-telugu text-base sm:text-lg font-bold text-[#1D1D1F] group-hover:text-[#FA243C] transition-colors leading-tight">
+                  <h2 className="font-telugu text-base sm:text-lg font-bold text-[#1D1D1F] group-hover:text-[#FA243C] transition-colors leading-tight break-words">
                     {album.titleTelugu}
                   </h2>
                   <h3 className="text-xs text-[#86868B] truncate">
@@ -81,10 +81,10 @@ export const AlbumsPage: React.FC = () => {
                 </div>
               </div>
 
-              <div className="pt-3 border-t border-[#E5E5EA] flex items-center justify-between text-xs text-[#D4A017] font-semibold gap-2">
-                <div className="flex items-center gap-2">
+              <div className="pt-3 border-t border-[#E5E5EA] flex flex-wrap items-center justify-between text-xs text-[#D4A017] font-semibold gap-2">
+                <div className="flex flex-wrap items-center gap-2 min-w-0 max-w-full">
                   <span>{album._count?.tracks || album.tracks?.length || 10} Songs</span>
-                  <AlbumDownloadButton album={album} tracks={album.tracks || []} variant="compact" />
+                  <AlbumDownloadButton album={album} tracks={album.tracks || []} variant="compact" className="max-w-full text-left" />
                 </div>
                 <span className="flex items-center gap-1 group-hover:translate-x-1 transition-transform text-[#FA243C]">
                   <span>Listen</span>

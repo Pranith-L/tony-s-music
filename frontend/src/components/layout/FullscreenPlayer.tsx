@@ -89,11 +89,7 @@ export const FullscreenPlayer: React.FC = () => {
   // Queue Calculations: Next In Queue must only show songs AFTER the current song
   const currentIndex = queue.findIndex((t) => t.id === currentTrack.id);
   const upNextTracks = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue;
-  const sessionPastTracks = currentIndex > 0 ? queue.slice(0, currentIndex) : [];
-  const fullHistory = [
-    ...sessionPastTracks,
-    ...history.filter((h) => !sessionPastTracks.some((s) => s.id === h.id) && h.id !== currentTrack?.id),
-  ];
+  const fullHistory = history.filter((track) => track.id !== currentTrack?.id);
 
   // Parse lyrics into stanzas
   const lyricsStanzas = currentTrack.lyricsTelugu

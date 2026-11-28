@@ -79,7 +79,7 @@ export interface Video {
   views?: string;
   isFeatured: boolean;
   orderIndex: number;
-  status: 'PUBLISHED' | 'UNLISTED';
+  status: 'DRAFT' | 'PUBLISHED' | 'UNLISTED';
   createdAt?: string;
   updatedAt?: string;
 }

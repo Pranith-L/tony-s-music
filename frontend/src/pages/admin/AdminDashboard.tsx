@@ -25,6 +25,8 @@ import {
 } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext.js';
 import { api } from '../../services/api.js';
+import { adminCatalog } from '../../services/admin.js';
+import { CatalogEditor } from '../../components/admin/CatalogEditor.js';
 import { AdminStats, Track, Album, Video, Booking } from '../../types/index.js';
 
 export const AdminDashboard: React.FC = () => {
@@ -61,7 +63,7 @@ export const AdminDashboard: React.FC = () => {
       const paymentsRes = await api.admin.getPayments();
       setPaymentsData(paymentsRes);
     } catch (err) {
-      console.error('Failed to refresh payments:', err);
+      setPaymentActionMsg({ type: 'error', text: err instanceof Error ? err.message : 'Failed to refresh payments' });
     } finally {
       setIsRefreshingPayments(false);
     }
@@ -104,28 +106,9 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // New Track Modal / Form State
-  const [showTrackForm, setShowTrackForm] = useState(false);
-  const [trackForm, setTrackForm] = useState({
-    titleTelugu: '',
-    titleEnglish: '',
-    albumId: '',
-    duration: '5:30',
-    category: 'Worship',
-    isFeatured: false,
-    isPopular: false,
-    isSubscriberOnly: false,
-    isDownloadable: true,
-    downloadPricePaise: 9900,
-    rightsConfirmed: true,
-    audioUrl: '',
-    coverImage: '',
-    lyricsTelugu: '',
-    lyricsEnglish: '',
-    composer: 'Tony Prakash',
-    lyricist: 'Tony Prakash',
-    singer: 'Tony Prakash',
-  });
+  const [editor, setEditor] = useState<{ table: 'Track' | 'Album' | 'Video'; record?: Track | Album | Video } | null>(null);
+  const [loadErrors, setLoadErrors] = useState<string[]>([]);
+  const [deletingId, setDeletingId] = useState<string | null>(null);
 
   // Booking status filter
   const [bookingFilter, setBookingFilter] = useState('ALL');
@@ -153,17 +136,22 @@ export const AdminDashboard: React.FC = () => {
 
   const loadAdminData = async () => {
     setIsLoading(true);
+    setLoadErrors([]);
     try {
       const results = await Promise.allSettled([
         api.admin.getStats(),
-        api.tracks.getAll({ includeDrafts: true }),
-        api.albums.getAll(),
-        api.videos.getAll(),
+        adminCatalog.list<Track>('Track'),
+        adminCatalog.list<Album>('Album'),
+        adminCatalog.list<Video>('Video'),
         api.bookings.getAll(),
         api.admin.getUsers(),
         api.admin.getPayments(),
         api.admin.getSettings(),
       ]);
+
+      const sections = ['Overview', 'Songs', 'Albums', 'Videos', 'Bookings', 'Users', 'Payments', 'Settings'];
+      setLoadErrors(results.flatMap((result, index) => result.status === 'rejected'
+        ? [`${sections[index]} ? ${result.reason?.message || 'Unable to load'}`] : []));
 
       if (results[0].status === 'fulfilled') setStats(results[0].value);
       if (results[1].status === 'fulfilled') setTracks(results[1].value);
@@ -180,50 +168,24 @@ export const AdminDashboard: React.FC = () => {
     }
   };
 
-  // Track Actions
-  const handleCreateTrack = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleDelete = async (table: 'Track' | 'Album' | 'Video', id: string) => {
+    if (deletingId || !window.confirm(`Delete this ${table.toLowerCase()}?`)) return;
+    setDeletingId(id);
     try {
-      await api.tracks.create({
-        ...trackForm,
-        category: trackForm.category as Track['category'],
-        albumId: trackForm.albumId || null,
-        downloadPricePaise: Number(trackForm.downloadPricePaise),
-      });
-      setShowTrackForm(false);
-      setTrackForm({
-        titleTelugu: '',
-        titleEnglish: '',
-        albumId: '',
-        duration: '5:30',
-        category: 'Worship',
-        isFeatured: false,
-        isPopular: false,
-        isSubscriberOnly: false,
-        isDownloadable: true,
-        downloadPricePaise: 9900,
-        rightsConfirmed: true,
-        audioUrl: '',
-        coverImage: '',
-        lyricsTelugu: '',
-        lyricsEnglish: '',
-        composer: 'Tony Prakash',
-        lyricist: 'Tony Prakash',
-        singer: 'Tony Prakash',
-      });
+      await adminCatalog.remove(table, id);
       await loadAdminData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to create track');
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to delete this record.');
+    } finally {
+      setDeletingId(null);
     }
   };
 
-  const handleDeleteTrack = async (id: string) => {
-    if (!confirm('Are you sure you want to delete this track?')) return;
+  const exportBookings = async () => {
     try {
-      await api.tracks.delete(id);
-      await loadAdminData();
-    } catch (err: any) {
-      alert(err.message || 'Failed to delete track');
+      await api.bookings.exportCsv();
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Unable to export bookings.');
     }
   };
 
@@ -362,6 +324,17 @@ export const AdminDashboard: React.FC = () => {
             </div>
           );
         })()}
+
+        {loadErrors.length > 0 && (
+          <div role="alert" className="rounded-xl border border-red-400/40 bg-red-500/10 p-4 text-sm text-red-700 dark:text-red-300">
+            <p className="font-semibold">Some admin data could not be loaded.</p>
+            <ul className="list-disc pl-5">{loadErrors.map(message => <li key={message}>{message}</li>)}</ul>
+          </div>
+        )}
+        {editor && (
+          <CatalogEditor key={`${editor.table}-${editor.record?.id || 'new'}`} {...editor} albums={albums}
+            onCancel={() => setEditor(null)} onSaved={async () => { setEditor(null); await loadAdminData(); }} />
+        )}
 
         {/* TAB 1: OVERVIEW */}
         {activeTab === 'OVERVIEW' && stats && (
@@ -503,136 +476,13 @@ export const AdminDashboard: React.FC = () => {
                 </p>
               </div>
               <button
-                onClick={() => setShowTrackForm(!showTrackForm)}
+                onClick={() => setEditor({ table: 'Track' })}
                 className="px-5 py-2.5 rounded-full bg-gradient-to-r from-[#FA243C] to-[#D71A30] hover:brightness-110 text-white font-bold text-xs uppercase tracking-wider flex items-center gap-2 shadow-md shadow-[#FA243C]/25 transition-all active:scale-95"
               >
                 <Plus className="w-4 h-4" />
                 <span>Add New Track</span>
               </button>
             </div>
-
-            {/* Add Track Form Modal / Accordion */}
-            {showTrackForm && (
-              <form onSubmit={handleCreateTrack} className="bg-white dark:bg-[#18181B] rounded-2xl p-6 sm:p-8 border border-[#E5E5EA] dark:border-[#27272A] shadow-apple-card space-y-5">
-                <h3 className="text-xs font-bold text-[#D4A017] dark:text-[#F5D77F] uppercase tracking-wider">
-                  Add New Song
-                </h3>
-                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">Telugu Title *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="శ్రీ యేసు నీ పాద సేవ"
-                      value={trackForm.titleTelugu}
-                      onChange={(e) => setTrackForm({ ...trackForm, titleTelugu: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">English Title *</label>
-                    <input
-                      type="text"
-                      required
-                      placeholder="Sree Yesu Nee Paadha Seva"
-                      value={trackForm.titleEnglish}
-                      onChange={(e) => setTrackForm({ ...trackForm, titleEnglish: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">Audio URL *</label>
-                    <input
-                      type="url"
-                      required
-                      placeholder="https://..."
-                      value={trackForm.audioUrl}
-                      onChange={(e) => setTrackForm({ ...trackForm, audioUrl: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">Cover Image URL</label>
-                    <input
-                      type="url"
-                      placeholder="https://..."
-                      value={trackForm.coverImage}
-                      onChange={(e) => setTrackForm({ ...trackForm, coverImage: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">Duration</label>
-                    <input
-                      type="text"
-                      placeholder="5:42"
-                      value={trackForm.duration}
-                      onChange={(e) => setTrackForm({ ...trackForm, duration: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    />
-                  </div>
-                  <div>
-                    <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">Category</label>
-                    <select
-                      value={trackForm.category}
-                      onChange={(e) => setTrackForm({ ...trackForm, category: e.target.value })}
-                      className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
-                    >
-                      <option value="Worship">Worship</option>
-                      <option value="Devotional">Devotional</option>
-                      <option value="Praise">Praise</option>
-                      <option value="Gospel">Gospel</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-6 pt-2 text-xs">
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-[#1D1D1F] dark:text-white">
-                    <input
-                      type="checkbox"
-                      checked={trackForm.isSubscriberOnly}
-                      onChange={(e) => setTrackForm({ ...trackForm, isSubscriberOnly: e.target.checked })}
-                      className="rounded accent-[#FA243C] w-4 h-4"
-                    />
-                    <span>Subscriber Exclusive Only</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-[#1D1D1F] dark:text-white">
-                    <input
-                      type="checkbox"
-                      checked={trackForm.rightsConfirmed}
-                      onChange={(e) => setTrackForm({ ...trackForm, rightsConfirmed: e.target.checked })}
-                      className="rounded accent-[#FA243C] w-4 h-4"
-                    />
-                    <span>Rights Officially Confirmed</span>
-                  </label>
-                  <label className="flex items-center gap-2 cursor-pointer font-medium text-[#1D1D1F] dark:text-white">
-                    <input
-                      type="checkbox"
-                      checked={trackForm.isFeatured}
-                      onChange={(e) => setTrackForm({ ...trackForm, isFeatured: e.target.checked })}
-                      className="rounded accent-[#FA243C] w-4 h-4"
-                    />
-                    <span>Feature on Homepage</span>
-                  </label>
-                </div>
-
-                <div className="flex items-center gap-3 pt-3">
-                  <button
-                    type="submit"
-                    className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#FA243C] to-[#D71A30] text-white font-bold text-xs uppercase tracking-wider shadow-md shadow-[#FA243C]/25 hover:brightness-110 active:scale-95 transition-all"
-                  >
-                    Save & Publish Track
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setShowTrackForm(false)}
-                    className="px-5 py-2.5 rounded-full border border-[#E5E5EA] dark:border-[#27272A] text-xs font-semibold text-[#86868B] dark:text-[#A1A1AA] hover:bg-[#F2F2F7] dark:hover:bg-white/5 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </form>
-            )}
 
             {/* Tracks Table */}
             <div className="bg-white dark:bg-[#18181B] rounded-2xl border border-[#E5E5EA] dark:border-[#27272A] overflow-hidden shadow-apple-card">
@@ -689,10 +539,12 @@ export const AdminDashboard: React.FC = () => {
                           </button>
                         </td>
                         <td className="p-4 text-right space-x-2">
+                          <button onClick={() => setEditor({ table: 'Track', record: t })} className="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/5">Edit</button>
                           <button
-                            onClick={() => handleDeleteTrack(t.id)}
+                            disabled={deletingId === t.id}
+                            onClick={() => handleDelete('Track', t.id)}
                             className="p-1.5 hover:text-red-500 hover:bg-red-500/10 rounded-lg text-[#86868B] dark:text-[#A1A1AA] transition-colors"
-                            title="Delete"
+                            title="Delete track" aria-label="Delete track"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -717,6 +569,7 @@ export const AdminDashboard: React.FC = () => {
                 Official discography collections produced and sung by Rev. Tony Prakash.
               </p>
             </div>
+            <button onClick={() => setEditor({ table: 'Album' })} className="rounded-full bg-[#FA243C] px-5 py-2 text-white text-sm font-semibold">Add album</button>
             <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
               {albums.map((a) => (
                 <div key={a.id} className="bg-white dark:bg-[#18181B] rounded-2xl p-5 border border-[#E5E5EA] dark:border-[#27272A] shadow-apple-card space-y-3">
@@ -726,6 +579,11 @@ export const AdminDashboard: React.FC = () => {
                   <h3 className="font-telugu text-lg font-bold text-[#D4A017] dark:text-[#F5D77F]">{a.titleTelugu}</h3>
                   <div className="text-xs font-semibold text-[#1D1D1F] dark:text-white">{a.titleEnglish} • <span className="text-[#86868B] dark:text-[#A1A1AA] font-normal">{a.releaseYear}</span></div>
                   <p className="text-xs text-[#86868B] dark:text-[#A1A1AA] line-clamp-2 leading-relaxed">{a.description}</p>
+                  <p className="text-xs">{a.status}</p>
+                  <div className="flex gap-4 text-sm">
+                    <button onClick={() => setEditor({ table: 'Album', record: a })}>Edit album</button>
+                    <button disabled={deletingId === a.id} onClick={() => handleDelete('Album', a.id)} className="text-red-500 disabled:opacity-50">Delete album</button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -743,6 +601,7 @@ export const AdminDashboard: React.FC = () => {
                 Official live recordings and musical sermons synchronized with YouTube.
               </p>
             </div>
+            <button onClick={() => setEditor({ table: 'Video' })} className="rounded-full bg-[#FA243C] px-5 py-2 text-white text-sm font-semibold">Add video</button>
             <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-6">
               {videos.map((v) => (
                 <div key={v.id} className="bg-white dark:bg-[#18181B] rounded-2xl p-4 border border-[#E5E5EA] dark:border-[#27272A] shadow-apple-card space-y-3 text-xs">
@@ -751,6 +610,11 @@ export const AdminDashboard: React.FC = () => {
                   </div>
                   <div className="font-semibold text-[#1D1D1F] dark:text-white line-clamp-2 leading-snug">{v.title}</div>
                   <div className="text-[#86868B] dark:text-[#A1A1AA] font-mono text-[11px]">ID: {v.youtubeId}</div>
+                  <p>{v.status}</p>
+                  <div className="flex gap-4 text-sm">
+                    <button onClick={() => setEditor({ table: 'Video', record: v })}>Edit video</button>
+                    <button disabled={deletingId === v.id} onClick={() => handleDelete('Video', v.id)} className="text-red-500 disabled:opacity-50">Delete video</button>
+                  </div>
                 </div>
               ))}
             </div>
@@ -769,13 +633,13 @@ export const AdminDashboard: React.FC = () => {
                   Manage concert invitations, youth conferences, and devotional ministry reservations.
                 </p>
               </div>
-              <a
-                href={api.bookings.getExportCsvUrl()}
+              <button
+                onClick={exportBookings}
                 className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white dark:bg-[#18181B] border border-[#E5E5EA] dark:border-[#27272A] text-xs font-semibold text-[#1D1D1F] dark:text-white hover:bg-[#F2F2F7] dark:hover:bg-[#202023] transition-colors shadow-sm self-start sm:self-auto"
               >
                 <Download className="w-4 h-4 text-[#FA243C]" />
                 <span>Export to CSV</span>
-              </a>
+              </button>
             </div>
 
             {/* Filter pills */}
@@ -1485,24 +1349,26 @@ export const AdminDashboard: React.FC = () => {
 
             <div className="space-y-4 text-xs">
               <div>
-                <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
+                <label htmlFor="admin-whatsapp" className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
                   WhatsApp Coordination Number
                 </label>
                 <input
                   type="text"
                   value={settings['whatsapp_number'] || ''}
+                  id="admin-whatsapp"
                   onChange={(e) => setSettings({ ...settings, whatsapp_number: e.target.value })}
                   className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
                 />
               </div>
 
               <div>
-                <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
+                <label htmlFor="admin-artist-quote" className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
                   Featured Artist Quote
                 </label>
                 <textarea
                   rows={3}
                   value={settings['artist_quote'] || ''}
+                  id="admin-artist-quote"
                   onChange={(e) => setSettings({ ...settings, artist_quote: e.target.value })}
                   className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
                 />
@@ -1510,12 +1376,13 @@ export const AdminDashboard: React.FC = () => {
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
+                  <label htmlFor="admin-subscription-price" className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
                     Subscription Price (Paise)
                   </label>
                   <input
                     type="number"
                     value={settings['subscription_price_paise'] || '29900'}
+                    id="admin-subscription-price"
                     onChange={(e) => setSettings({ ...settings, subscription_price_paise: e.target.value })}
                     className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
                   />
@@ -1525,12 +1392,13 @@ export const AdminDashboard: React.FC = () => {
                 </div>
 
                 <div>
-                  <label className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
+                  <label htmlFor="admin-download-price" className="block text-[#1D1D1F] dark:text-white font-semibold mb-1">
                     Track Download Price (Paise)
                   </label>
                   <input
                     type="number"
                     value={settings['download_price_paise'] || '9900'}
+                    id="admin-download-price"
                     onChange={(e) => setSettings({ ...settings, download_price_paise: e.target.value })}
                     className="w-full bg-[#F2F2F7] dark:bg-[#202023] border border-[#E5E5EA] dark:border-[#2C2C2E] rounded-xl p-3 text-xs text-[#1D1D1F] dark:text-white focus:border-[#FA243C] focus:outline-none transition-all"
                   />

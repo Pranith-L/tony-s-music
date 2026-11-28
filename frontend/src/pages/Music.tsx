@@ -158,7 +158,7 @@ export const MusicPage: React.FC = () => {
         canonical="https://tonyprakash.com/music"
       />
       {/* 1. Dedicated Section Navigation Switcher */}
-      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-sm flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-sm flex flex-col sm:flex-row flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-red-50 text-[#FA243C] flex items-center justify-center shrink-0 border border-red-100">
             <Headphones className="w-5 h-5 text-[#FA243C]" />

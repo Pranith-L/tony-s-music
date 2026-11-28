@@ -268,7 +268,7 @@ export const Home: React.FC = () => {
         <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-[#FA243C]/10 via-[#D4AF37]/10 to-transparent pointer-events-none" />
         <div className="absolute -top-24 -right-24 w-96 h-96 bg-[#FA243C]/10 rounded-full blur-3xl pointer-events-none" />
 
-        <div className="relative p-6 sm:p-10 lg:p-12 flex flex-col md:flex-row items-center justify-between gap-8">
+        <div className="relative p-6 sm:p-10 lg:p-12 flex flex-col md:flex-row flex-wrap items-center justify-between gap-8">
           <div className="space-y-4 max-w-2xl text-center md:text-left z-10">
             {/* Brand Monogram Crest */}
             <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-[#1C1C1E] border border-[#D4A017]/40 text-[#D4A017] text-xs font-mono uppercase tracking-widest shadow-sm">
@@ -762,7 +762,7 @@ export const Home: React.FC = () => {
       </section>
 
       {/* ================= 6. ABOUT MINISTRY SPOTLIGHT ================= */}
-      <section className="spotlight-ministry-card rounded-3xl p-6 sm:p-10 bg-gradient-to-r from-[#FFF0F2] via-white to-[#F5F5F7] border border-[#E5E5EA] shadow-apple-card flex flex-col md:flex-row items-center justify-between gap-6">
+      <section className="spotlight-ministry-card rounded-3xl p-6 sm:p-10 bg-gradient-to-r from-[#FFF0F2] via-white to-[#F5F5F7] border border-[#E5E5EA] shadow-apple-card flex flex-col md:flex-row flex-wrap items-center justify-between gap-6">
         <div className="space-y-3 max-w-2xl">
           <div className="inline-flex items-center gap-2 text-xs font-mono uppercase text-[#FA243C] font-semibold">
             <Sparkles className="w-4 h-4 text-[#D4A017]" />
@@ -776,7 +776,7 @@ export const Home: React.FC = () => {
           </p>
         </div>
 
-        <div className="flex flex-col sm:flex-row gap-3 shrink-0">
+        <div className="flex flex-col sm:flex-row flex-wrap gap-3 shrink-0 max-w-full">
           <Link
             to="/membership"
             className="px-6 py-3 rounded-full bg-[#FA243C] hover:bg-[#D71A30] text-white text-xs font-bold uppercase tracking-wider text-center shadow-md shadow-[#FA243C]/25 hover:scale-105 transition-all"

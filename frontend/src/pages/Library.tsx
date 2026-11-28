@@ -162,7 +162,7 @@ export const LibraryPage: React.FC = () => {
     <div className="space-y-6 max-w-[1600px] mx-auto pb-12">
       {/* 1. Header Banner */}
       <div className="relative rounded-3xl p-6 sm:p-8 bg-gradient-to-r from-red-50/60 via-white to-amber-50/50 border border-[#E5E5EA] shadow-apple-card overflow-hidden">
-        <div className="relative z-10 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="relative z-10 flex flex-col sm:flex-row flex-wrap sm:items-center justify-between gap-4">
           <div className="space-y-1.5">
             <div className="flex items-center gap-2">
               <span className="px-3 py-0.5 rounded-full text-[10px] font-mono font-bold tracking-wider uppercase bg-[#FA243C]/10 text-[#FA243C] border border-[#FA243C]/20">
@@ -178,7 +178,7 @@ export const LibraryPage: React.FC = () => {
             </p>
           </div>
 
-          <div className="flex items-center gap-3 shrink-0">
+          <div className="flex flex-wrap items-center gap-3 shrink-0 max-w-full">
             {!user ? (
               <Link
                 to="/auth"

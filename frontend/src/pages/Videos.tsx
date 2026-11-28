@@ -91,8 +91,8 @@ export const VideosPage: React.FC = () => {
         canonical="https://tonyprakash.com/videos"
       />
       {/* Header */}
-      <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-        <div className="space-y-2">
+      <div className="flex flex-col md:flex-row flex-wrap md:items-end justify-between gap-4">
+        <div className="space-y-2 min-w-0 max-w-full">
           <div className="inline-flex items-center gap-1.5 sm:gap-2 text-[10px] sm:text-xs uppercase tracking-wider sm:tracking-widest text-[#D4A017] font-semibold font-mono whitespace-nowrap overflow-hidden">
             <Youtube className="w-3.5 h-3.5 sm:w-4 sm:h-4 text-red-500 fill-current shrink-0" />
             <span className="whitespace-nowrap truncate">@TonyPrakashOfficial • Official YouTube Channel</span>

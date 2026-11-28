@@ -44,11 +44,7 @@ export const RightSidebar: React.FC = () => {
 
   const currentIndex = currentTrack ? queue.findIndex((t) => t.id === currentTrack.id) : -1;
   const upNextTracks = currentIndex >= 0 ? queue.slice(currentIndex + 1) : queue;
-  const sessionPastTracks = currentIndex > 0 ? queue.slice(0, currentIndex) : [];
-  const fullHistory = [
-    ...sessionPastTracks,
-    ...history.filter((h) => !sessionPastTracks.some((s) => s.id === h.id) && h.id !== currentTrack?.id),
-  ];
+  const fullHistory = history.filter((track) => track.id !== currentTrack?.id);
 
   return (
     <aside className="hidden lg:flex flex-col w-80 xl:w-96 h-full pb-28 bg-white border-l border-[#E5E5EA] select-none z-30 shrink-0 transition-all">
@@ -117,7 +113,7 @@ export const RightSidebar: React.FC = () => {
                 <span className="text-[10px] font-mono uppercase tracking-widest text-[#D4A017]">
                   {currentTrack.isTrack ? 'Backing Track' : 'Devotional Hymn'}
                 </span>
-                <h3 className="font-heading text-xl font-bold text-[#1D1D1F] truncate">
+                <h3 className="font-heading text-xl font-bold text-white truncate">
                   {currentTrack.titleEnglish}
                 </h3>
                 <p className="font-telugu text-sm text-[#D4A017] truncate">

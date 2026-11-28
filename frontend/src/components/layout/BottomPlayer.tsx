@@ -402,6 +402,7 @@ export const BottomPlayer: React.FC = () => {
             </button>
             <input
               type="range"
+              aria-label="Playback volume"
               min="0"
               max="1"
               step="0.01"

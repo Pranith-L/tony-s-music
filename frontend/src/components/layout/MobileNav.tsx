@@ -28,7 +28,7 @@ export const MobileNav: React.FC = () => {
   const progressPercent = duration > 0 ? (currentTime / duration) * 100 : 0;
 
   return (
-    <div className="md:hidden fixed inset-x-0 bottom-0 z-40 transform-gpu pointer-events-auto select-none">
+    <div className="md:hidden shrink-0 z-40 pointer-events-auto select-none" aria-label="Mobile playback and navigation">
       {/* 1. Mobile Floating Mini-Player */}
       {currentTrack && (
         <div className="mx-2 mb-1.5 rounded-xl bg-gray-100/95 backdrop-blur-xl border border-[#E5E5EA] shadow-2xl overflow-hidden">
@@ -42,9 +42,11 @@ export const MobileNav: React.FC = () => {
 
           <div className="p-2 flex items-center justify-between gap-3">
             {/* Tap track info to expand Fullscreen Player */}
-            <div
+            <button
+              type="button"
+              aria-label="Open now playing"
               onClick={toggleFullscreenPlayer}
-              className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer"
+              className="flex items-center gap-2.5 min-w-0 flex-1 cursor-pointer text-left"
             >
               <div className="w-10 h-10 rounded-lg overflow-hidden bg-white shrink-0 border border-[#E5E5EA]">
                 <img
@@ -63,12 +65,13 @@ export const MobileNav: React.FC = () => {
                   <span className="text-[#D4A017]">{currentTrack.duration}</span>
                 </p>
               </div>
-            </div>
+            </button>
 
             {/* Quick Actions */}
             <div className="flex items-center gap-1 shrink-0">
               <button
                 onClick={() => toggleLikeTrack(currentTrack.id)}
+                aria-label={isLiked(currentTrack.id) ? 'Unlike current song' : 'Like current song'}
                 className={`p-2 transition-colors ${
                   isLiked(currentTrack.id) ? 'text-[#D4A017]' : 'text-[#86868B]'
                 }`}
@@ -80,6 +83,7 @@ export const MobileNav: React.FC = () => {
 
               <button
                 onClick={togglePlay}
+                aria-label={isPlaying ? 'Pause current song' : 'Play current song'}
                 className="w-8 h-8 rounded-full bg-gradient-to-tr from-[#FC3C44] to-[#FA243C] text-[#1D1D1F] flex items-center justify-center shadow-md border border-[#D4A017]/30"
               >
                 {isPlaying ? (

@@ -10,6 +10,9 @@ const __dirname = path.dirname(__filename);
 const prisma = new PrismaClient();
 
 async function main() {
+  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!adminPassword || adminPassword.length < 12) throw new Error('Set ADMIN_INITIAL_PASSWORD to a strong password before seeding.');
+
   // 1. Clear existing tables safely using Prisma
   await prisma.webhookEvent.deleteMany({});
   await prisma.booking.deleteMany({});
@@ -25,7 +28,7 @@ async function main() {
 
   // 2. Create Official Admin User
   const salt = await bcrypt.genSalt(10);
-  const adminPasswordHash = await bcrypt.hash('Tonyprakash@admin', salt);
+  const adminPasswordHash = await bcrypt.hash(adminPassword, salt);
 
   const admin = await prisma.user.create({
     data: {

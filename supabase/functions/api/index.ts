@@ -1,19 +1,17 @@
 // @ts-nocheck
 declare const Deno: any;
 
-import { createClient } from 'https://esm.sh/@supabase/supabase-js@2.48.1';
-import { crypto } from 'https://deno.land/std@0.224.0/crypto/mod.ts';
+import { createClient } from 'npm:@supabase/supabase-js@2.118.0';
 
 // Initialize Supabase Client with Service Role Key for secure DB mutations
 const supabaseUrl = Deno.env.get('SUPABASE_URL') || 'https://mrehomunxqccvcwpkwxd.supabase.co';
-const supabaseServiceKey =
-  Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ||
-  Deno.env.get('SUPABASE_ANON_KEY') ||
-  'sb_publishable_o_zU6hleiM1JacijRPTTRA_aIJI7k_9';
-const supabase = createClient(supabaseUrl, supabaseServiceKey);
+const supabaseServiceKey = Deno.env.get('SUPABASE_SECRET_KEY') || Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+if (!supabaseServiceKey) throw new Error('A Supabase server secret key is required.');
+const supabase = createClient(supabaseUrl, supabaseServiceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
 // CORS Headers
 const corsHeaders = {
+  'Cache-Control': 'no-store',
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type, x-webhook-signature, x-webhook-timestamp',
   'Access-Control-Allow-Methods': 'GET, POST, PUT, DELETE, OPTIONS',
@@ -45,15 +43,10 @@ async function verifyCashfreeSignature(signature: string, timestamp: string, raw
       encoder.encode(CASHFREE_SECRET_KEY),
       { name: 'HMAC', hash: 'SHA-256' },
       false,
-      ['sign']
+      ['verify']
     );
-    const signatureBuffer = await crypto.subtle.sign(
-      'HMAC',
-      key,
-      encoder.encode(timestamp + rawBody)
-    );
-    const calculatedBase64 = btoa(String.fromCharCode(...new Uint8Array(signatureBuffer)));
-    return calculatedBase64 === signature;
+    const signatureBytes = Uint8Array.from(atob(signature), c => c.charCodeAt(0));
+    return await crypto.subtle.verify('HMAC', key, signatureBytes, encoder.encode(timestamp + rawBody));
   } catch (err) {
     console.error('Cashfree signature verification error:', err);
     return false;
@@ -75,117 +68,48 @@ async function verifyInstamojoMac(postData: Record<string, string>): Promise<boo
       encoder.encode(salt),
       { name: 'HMAC', hash: 'SHA-1' },
       false,
-      ['sign']
+      ['verify']
     );
-    const signatureBuffer = await crypto.subtle.sign('HMAC', key, encoder.encode(message));
-    const calculatedHex = Array.from(new Uint8Array(signatureBuffer))
-      .map((b) => b.toString(16).padStart(2, '0'))
-      .join('');
-    return calculatedHex.toLowerCase() === postData.mac.toLowerCase();
+    if (!/^[a-f0-9]{40}$/i.test(postData.mac)) return false;
+    const signatureBytes = Uint8Array.from(postData.mac.match(/.{2}/g)!, byte => parseInt(byte, 16));
+    return await crypto.subtle.verify('HMAC', key, signatureBytes, encoder.encode(message));
   } catch (err) {
     console.error('Instamojo MAC verification error:', err);
     return false;
   }
 }
 
-// Database Order Fulfillment
-async function fulfillOrder(orderId: string, gateway: string, gatewayOrderId: string, gatewayPaymentId: string, paymentMethod?: string) {
-  try {
-    // 1. Attempt PostgreSQL ACID RPC function fulfill_order_atomic
-    try {
-      const { data: rpcData, error: rpcError } = await supabase.rpc('fulfill_order_atomic', {
-        p_order_id: orderId,
-        p_gateway: gateway,
-        p_gateway_order_id: gatewayOrderId,
-        p_gateway_payment_id: gatewayPaymentId,
-        p_payment_method: paymentMethod || null,
-      });
+async function requestUser(req: Request) {
+  const match = (req.headers.get('authorization') || '').match(/^Bearer (.+)$/i);
+  if (!match) return null;
+  const { data, error } = await supabase.auth.getUser(match[1]);
+  return error ? null : data.user;
+}
 
-      if (!rpcError && rpcData?.success) {
-        console.log(`Order ${orderId} atomically fulfilled via PostgreSQL RPC:`, rpcData);
-        return;
-      }
-      if (rpcError) {
-        console.warn('fulfill_order_atomic RPC error, falling back to direct table updates:', rpcError.message);
-      }
-    } catch (rpcErr) {
-      console.warn('RPC execution exception, using direct fallback:', rpcErr);
-    }
+function jsonError(message: string, status: number) {
+  return new Response(JSON.stringify({ success: false, error: message }), {
+    status, headers: { ...corsHeaders, 'Content-Type': 'application/json', 'Cache-Control': 'no-store' },
+  });
+}
 
-    // 2. Fetch Transaction for direct fallback
-    const { data: tx } = await supabase
-      .from('PaymentTransaction')
-      .select('*')
-      .eq('orderId', orderId)
-      .maybeSingle();
-
-    if (!tx || tx.status === 'SUCCESS') return;
-
-    // Resolve user ID if missing from transaction
-    let resolvedUserId = tx.userId;
-    if (!resolvedUserId && tx.customerEmail) {
-      const { data: userRow } = await supabase
-        .from('User')
-        .select('id')
-        .ilike('email', tx.customerEmail)
-        .maybeSingle();
-      if (userRow?.id) {
-        resolvedUserId = userRow.id;
-      }
-    }
-
-    // 3. Update Transaction to SUCCESS
-    await supabase
-      .from('PaymentTransaction')
-      .update({
-        status: 'SUCCESS',
-        userId: resolvedUserId,
-        gatewayOrderId,
-        gatewayPaymentId,
-        paymentMethod: paymentMethod || tx.paymentMethod,
-        updatedAt: new Date().toISOString(),
-      })
-      .eq('orderId', orderId);
-
-    // 4. Grant Product Access
-    if (tx.itemType === 'VIP_PASS' && resolvedUserId) {
-      const hundredYearsLater = new Date();
-      hundredYearsLater.setFullYear(hundredYearsLater.getFullYear() + 100);
-
-      await supabase.from('Subscription').upsert({
-        userId: resolvedUserId,
-        planName: "Tony's VIP Pass",
-        status: 'ACTIVE',
-        amountPaise: tx.amountPaise || PRICING.vipPassPaise,
-        currentPeriodStart: new Date().toISOString(),
-        currentPeriodEnd: hundredYearsLater.toISOString(),
-        gateway,
-        gatewayOrderId,
-        gatewayPaymentId,
-        updatedAt: new Date().toISOString(),
-      });
-    } else if (tx.itemType === 'TRACK' && resolvedUserId && tx.trackId) {
-      await supabase.from('Purchase').insert({
-        userId: resolvedUserId,
-        trackId: tx.trackId,
-        amountPaise: tx.amountPaise || PRICING.trackPaise,
-        status: 'SUCCESS',
-        gateway,
-        gatewayOrderId,
-        gatewayPaymentId,
-        createdAt: new Date().toISOString(),
-      });
-
-      await supabase.from('Entitlement').upsert({
-        userId: resolvedUserId,
-        trackId: tx.trackId,
-        entitlementType: 'PURCHASE',
-        createdAt: new Date().toISOString(),
-      });
-    }
-  } catch (err) {
-    console.error('Fulfillment error:', err);
+// Provider signatures/status checks precede this trusted, atomic operation.
+async function fulfillOrder(orderId: string, gateway: string, gatewayOrderId: string, gatewayPaymentId: string,
+  amountPaise: number, currency: string, paymentMethod?: string) {
+  const { data: tx, error: lookupError } = await supabase.from('PaymentTransaction').select('*').eq('orderId', orderId).maybeSingle();
+  if (lookupError) throw new Error('Unable to read payment ledger');
+  if (!tx) return false;
+  if (!tx.userId || tx.gateway !== gateway || !gatewayPaymentId ||
+    !Number.isSafeInteger(amountPaise) || tx.amountPaise !== amountPaise ||
+    currency !== tx.currency || currency !== 'INR' ||
+    (tx.gatewayOrderId && gatewayOrderId && tx.gatewayOrderId !== gatewayOrderId)) {
+    throw new Error('Payment does not match the original order');
   }
+  const { data, error } = await supabase.rpc('fulfill_order_atomic', {
+    p_order_id: orderId, p_gateway: gateway, p_gateway_order_id: gatewayOrderId,
+    p_gateway_payment_id: gatewayPaymentId, p_payment_method: paymentMethod || null,
+  });
+  if (error || !data?.success) throw new Error('Payment access could not be granted');
+  return true;
 }
 
 // Main Deno Request Handler
@@ -215,6 +139,7 @@ Deno.serve(async (req: Request) => {
         postData[key] = String(val);
       }
 
+      if (!postData.mac) return jsonError('Invalid webhook signature', 403);
       if (postData.mac) {
         const isValid = await verifyInstamojoMac(postData);
         if (!isValid) {
@@ -229,18 +154,12 @@ Deno.serve(async (req: Request) => {
         const status = postData.status;
         const eventId = `im_evt_${paymentId}_${status}`;
 
-        // Immediate 200 OK Response
-        if (status === 'Credit' && paymentRequestId) {
-          supabase
-            .from('PaymentTransaction')
-            .select('orderId')
-            .eq('gatewayOrderId', paymentRequestId)
-            .single()
-            .then(({ data }) => {
-              if (data?.orderId) {
-                fulfillOrder(data.orderId, 'INSTAMOJO', paymentRequestId, paymentId);
-              }
-            });
+        if (status === 'Credit' && paymentRequestId && paymentId) {
+          const { data, error } = await supabase.from('PaymentTransaction').select('orderId')
+            .eq('gatewayOrderId', paymentRequestId).maybeSingle();
+          if (error) throw new Error('Unable to resolve payment order');
+          if (data?.orderId) await fulfillOrder(data.orderId, 'INSTAMOJO', paymentRequestId, paymentId,
+            Math.round(Number(postData.amount) * 100), 'INR');
         }
 
         return new Response(JSON.stringify({ status: 'ok', eventId, received: true }), {
@@ -249,7 +168,7 @@ Deno.serve(async (req: Request) => {
         });
       }
     } catch (err: any) {
-      return new Response(JSON.stringify({ error: err.message }), {
+      return new Response(JSON.stringify({ error: 'The request could not be completed. Please try again.' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -277,12 +196,12 @@ Deno.serve(async (req: Request) => {
       const orderData = data.order || {};
       const paymentData = data.payment || {};
       const orderId = orderData.order_id;
-      const paymentId = paymentData.cf_payment_id || `cf_pay_${Date.now()}`;
+      const paymentId = paymentData.cf_payment_id;
       const eventId = `cf_evt_${orderId}_${paymentId}_${eventType}`;
 
-      // Acknowledge Cashfree immediately with 200
-      if (orderId && (eventType === 'PAYMENT_SUCCESS_WEBHOOK' || paymentData.payment_status === 'SUCCESS')) {
-        fulfillOrder(orderId, 'CASHFREE', String(orderData.cf_order_id || ''), String(paymentId));
+      if (orderId && paymentId && paymentData.payment_status === 'SUCCESS') {
+        await fulfillOrder(orderId, 'CASHFREE', String(orderData.cf_order_id || ''), String(paymentId),
+          Math.round(Number(paymentData.payment_amount) * 100), paymentData.payment_currency || orderData.order_currency);
       }
 
       return new Response(JSON.stringify({ status: 'ok', eventId, received: true }), {
@@ -290,7 +209,7 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     } catch (err: any) {
-      return new Response(JSON.stringify({ error: err.message }), {
+      return new Response(JSON.stringify({ error: 'The request could not be completed. Please try again.' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -334,8 +253,27 @@ Deno.serve(async (req: Request) => {
   // 5. Create Unified Order
   if (path.includes('/payments/create-unified-order') && req.method === 'POST') {
     try {
+      const identity = await requestUser(req);
+      if (!identity?.email) return jsonError('Sign in before purchasing', 401);
+
       const body = await req.json();
-      const { itemType, trackId, gateway, customerName, customerEmail, customerPhone } = body;
+      const { itemType, trackId, gateway, customerName, customerPhone } = body;
+      const customerEmail = identity.email;
+      if (!['VIP_PASS', 'TRACK'].includes(itemType) || !['CASHFREE', 'INSTAMOJO'].includes(gateway)) {
+        return jsonError('Invalid product or gateway', 400);
+      }
+      const { data: allowed, error: limitError } = await supabase.rpc('consume_payment_request_limit', { p_user_id: identity.id });
+      if (limitError) return jsonError('Checkout is temporarily unavailable', 503);
+      if (!allowed) return jsonError('Too many checkout attempts. Try again later.', 429);
+      if (itemType === 'TRACK') {
+        if (typeof trackId !== 'string') return jsonError('A track is required', 400);
+        const { data: track, error } = await supabase.from('Track').select('id').eq('id', trackId)
+          .eq('status', 'PUBLISHED').eq('rightsConfirmed', true).maybeSingle();
+        if (error) return jsonError('Unable to validate the selected track', 503);
+        if (!track) return jsonError('Track is unavailable', 404);
+      }
+      const { data: buyer, error: buyerError } = await supabase.from('User').select('id').eq('id', identity.id).maybeSingle();
+      if (buyerError || !buyer) return jsonError('Your account profile is unavailable. Please sign in again.', 409);
 
       const isVip = itemType === 'VIP_PASS';
       let amountRupees = isVip ? PRICING.vipPassRupees : PRICING.trackRupees;
@@ -344,14 +282,16 @@ Deno.serve(async (req: Request) => {
         amountRupees = 9;
       }
       const amountPaise = amountRupees * 100;
-      const orderId = `tp_${isVip ? 'vip' : 'trk'}_${Date.now()}`;
+      const orderId = `tp_${isVip ? 'vip' : 'trk'}_${crypto.randomUUID()}`;
 
       // Insert transaction into PostgreSQL
-      await supabase.from('PaymentTransaction').insert({
+      const { error: insertError } = await supabase.from('PaymentTransaction').insert({
+        id: crypto.randomUUID(),
+        userId: identity.id,
         orderId,
         gateway,
         itemType,
-        trackId: trackId || null,
+        trackId: itemType === 'TRACK' ? trackId : null,
         amountPaise,
         currency: 'INR',
         status: 'PENDING',
@@ -361,6 +301,8 @@ Deno.serve(async (req: Request) => {
         createdAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
       });
+
+      if (insertError) return jsonError('Unable to save your order. Please try again.', 503);
 
       if (gateway === 'CASHFREE') {
         const cfUrl = CASHFREE_ENV === 'PROD' ? 'https://api.cashfree.com/pg/orders' : 'https://sandbox.cashfree.com/pg/orders';
@@ -391,6 +333,13 @@ Deno.serve(async (req: Request) => {
         });
 
         const cfData = await cfRes.json();
+        if (!cfRes.ok || !cfData.payment_session_id || !cfData.cf_order_id) {
+          await supabase.from('PaymentTransaction').update({ status: 'FAILED', updatedAt: new Date().toISOString() }).eq('orderId', orderId);
+          return jsonError('The payment provider could not create your checkout. Please try again.', 502);
+        }
+        const { error: updateError } = await supabase.from('PaymentTransaction')
+          .update({ gatewayOrderId: String(cfData.cf_order_id), updatedAt: new Date().toISOString() }).eq('orderId', orderId);
+        if (updateError) return jsonError('Unable to prepare your checkout', 503);
         return new Response(
           JSON.stringify({
             success: true,
@@ -449,11 +398,9 @@ Deno.serve(async (req: Request) => {
           );
         }
 
-        // Update transaction with gatewayOrderId
-        await supabase
-          .from('PaymentTransaction')
-          .update({ gatewayOrderId: paymentReq.id })
-          .eq('orderId', orderId);
+        const { error: updateError } = await supabase.from('PaymentTransaction')
+          .update({ gatewayOrderId: paymentReq.id, updatedAt: new Date().toISOString() }).eq('orderId', orderId);
+        if (updateError) return jsonError('Unable to prepare your checkout', 503);
 
         return new Response(
           JSON.stringify({
@@ -468,7 +415,7 @@ Deno.serve(async (req: Request) => {
       }
     } catch (err: any) {
       return new Response(
-        JSON.stringify({ success: false, error: err.message }),
+        JSON.stringify({ success: false, error: 'The request could not be completed. Please try again.' }),
         { status: 500, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -477,10 +424,12 @@ Deno.serve(async (req: Request) => {
   // 6. Verify Unified Payment
   if (path.includes('/payments/verify-unified-payment') && req.method === 'POST') {
     try {
+      const identity = await requestUser(req);
+      if (!identity) return jsonError('Authentication required', 401);
       const body = await req.json();
       const { orderId, gateway } = body;
 
-      if (!orderId) {
+      if (typeof orderId !== 'string' || !orderId || orderId.length > 200) {
         return new Response(JSON.stringify({ success: false, message: 'Order ID is required' }), {
           status: 400,
           headers: { ...corsHeaders, 'Content-Type': 'application/json' },
@@ -488,13 +437,17 @@ Deno.serve(async (req: Request) => {
       }
 
       // 1. Check local database record first
-      let { data: tx } = await supabase
+      const { data: tx, error: transactionError } = await supabase
         .from('PaymentTransaction')
         .select('*')
         .eq('orderId', orderId)
+        .eq('userId', identity.id)
         .maybeSingle();
+      if (transactionError) return jsonError('Unable to check your order', 503);
+      if (!tx) return jsonError('Order not found', 404);
+      if (gateway && gateway !== tx.gateway) return jsonError('Gateway does not match the order', 400);
 
-      if (tx && tx.status === 'SUCCESS') {
+      if (tx.status === 'SUCCESS') {
         return new Response(JSON.stringify({
           success: true,
           status: 'SUCCESS',
@@ -507,7 +460,7 @@ Deno.serve(async (req: Request) => {
       }
 
       // 2. Direct Cashfree Gateway Status Fallback
-      if ((!gateway || gateway === 'CASHFREE' || orderId.startsWith('tp_')) && CASHFREE_APP_ID && CASHFREE_SECRET_KEY) {
+      if (tx.gateway === 'CASHFREE' && CASHFREE_APP_ID && CASHFREE_SECRET_KEY) {
         try {
           const cfUrl = CASHFREE_ENV === 'PROD'
             ? `https://api.cashfree.com/pg/orders/${orderId}`
@@ -524,13 +477,16 @@ Deno.serve(async (req: Request) => {
           if (cfRes.ok) {
             const cfData = await cfRes.json();
             if (cfData.order_status === 'PAID') {
-              console.log(`Direct Cashfree verification confirmed order ${orderId} is PAID! Fulfilling now...`);
-              await fulfillOrder(
-                orderId,
-                'CASHFREE',
-                String(cfData.cf_order_id || ''),
-                String(cfData.order_id || '')
-              );
+              const paymentResponse = await fetch(`${cfUrl}/payments`, {
+                headers: { 'x-client-id': CASHFREE_APP_ID, 'x-client-secret': CASHFREE_SECRET_KEY, 'x-api-version': '2023-08-01' },
+              });
+              if (!paymentResponse.ok) return jsonError('Unable to verify the payment', 502);
+              const payments = await paymentResponse.json();
+              const paid = Array.isArray(payments) ? payments.find(payment => payment.payment_status === 'SUCCESS' &&
+                Math.round(Number(payment.payment_amount) * 100) === tx.amountPaise && payment.payment_currency === tx.currency) : null;
+              if (!paid?.cf_payment_id || cfData.order_id !== orderId) return jsonError('Payment does not match the order', 409);
+              await fulfillOrder(orderId, 'CASHFREE', String(cfData.cf_order_id || ''), String(paid.cf_payment_id),
+                Math.round(Number(cfData.order_amount) * 100), cfData.order_currency);
 
               return new Response(JSON.stringify({
                 success: true,
@@ -549,8 +505,8 @@ Deno.serve(async (req: Request) => {
       }
 
       // 3. Direct Instamojo Gateway Status Fallback
-      const paymentReqId = tx?.gatewayOrderId || body.paymentRequestId;
-      if ((gateway === 'INSTAMOJO' || paymentReqId) && INSTAMOJO_API_KEY && INSTAMOJO_AUTH_TOKEN) {
+      const paymentReqId = tx.gatewayOrderId;
+      if (tx.gateway === 'INSTAMOJO' && paymentReqId && INSTAMOJO_API_KEY && INSTAMOJO_AUTH_TOKEN) {
         try {
           const imRes = await fetch(`https://www.instamojo.com/api/1.1/payment-requests/${paymentReqId}/`, {
             headers: {
@@ -563,9 +519,10 @@ Deno.serve(async (req: Request) => {
             const imData = await imRes.json();
             const pr = imData.payment_request || imData;
             if (pr.status === 'Completed') {
-              const paymentId = pr.payments?.[0]?.payment_id || `im_pay_${Date.now()}`;
+              const paymentId = pr.payments?.find(payment => payment.status === 'Credit')?.payment_id;
+              if (!paymentId) return jsonError('No successful payment found for this order', 409);
               console.log(`Direct Instamojo verification confirmed order ${orderId} is Completed! Fulfilling now...`);
-              await fulfillOrder(orderId, 'INSTAMOJO', String(paymentReqId), String(paymentId));
+              await fulfillOrder(orderId, 'INSTAMOJO', String(paymentReqId), String(paymentId), Math.round(Number(pr.amount) * 100), 'INR');
 
               return new Response(JSON.stringify({
                 success: true,
@@ -607,7 +564,7 @@ Deno.serve(async (req: Request) => {
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
     } catch (err: any) {
-      return new Response(JSON.stringify({ success: false, error: err.message }), {
+      return new Response(JSON.stringify({ success: false, error: 'The request could not be completed. Please try again.' }), {
         status: 200,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -617,11 +574,14 @@ Deno.serve(async (req: Request) => {
   // 7. Order Status Lookup
   if (path.includes('/payments/order/') && req.method === 'GET') {
     try {
+      const identity = await requestUser(req);
+      if (!identity) return jsonError('Authentication required', 401);
       const orderId = path.split('/payments/order/')[1]?.replace(/\/+$/, '');
       const { data: tx, error } = await supabase
         .from('PaymentTransaction')
         .select('*')
         .eq('orderId', orderId)
+        .eq('userId', identity.id)
         .single();
 
       if (!tx || error) {
@@ -647,7 +607,7 @@ Deno.serve(async (req: Request) => {
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     } catch (err: any) {
-      return new Response(JSON.stringify({ error: err.message }), {
+      return new Response(JSON.stringify({ error: 'The request could not be completed. Please try again.' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });
@@ -657,6 +617,27 @@ Deno.serve(async (req: Request) => {
   // 8. Admin Payments Dashboard
   if (path.includes('/admin/payments') && req.method === 'GET') {
     try {
+      const authorization = req.headers.get('authorization') || '';
+      const match = authorization.match(/^Bearer (.+)$/i);
+      if (!match) {
+        return new Response(JSON.stringify({ error: 'Authentication required' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: identity, error: authError } = await supabase.auth.getUser(match[1]);
+      if (authError || !identity.user) {
+        return new Response(JSON.stringify({ error: 'Invalid or expired session' }), {
+          status: 401, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+      const { data: profile, error: profileError } = await supabase.from('User')
+        .select('role').eq('id', identity.user.id).single();
+      if (profileError || profile?.role !== 'ADMIN') {
+        return new Response(JSON.stringify({ error: 'Administrator privileges required' }), {
+          status: 403, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+        });
+      }
+
       const { data: transactions } = await supabase
         .from('PaymentTransaction')
         .select('*')
@@ -700,7 +681,7 @@ Deno.serve(async (req: Request) => {
         { headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     } catch (err: any) {
-      return new Response(JSON.stringify({ error: err.message }), {
+      return new Response(JSON.stringify({ error: 'The request could not be completed. Please try again.' }), {
         status: 500,
         headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

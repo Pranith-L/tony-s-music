@@ -2,6 +2,7 @@ import { User, Track, Album, Video, Booking, AdminStats, Purchase } from '../typ
 import { MOCK_TRACKS, MOCK_ALBUMS, MOCK_VIDEOS } from './mockData.js';
 
 import { supabase } from '../lib/supabase.js';
+import { adminCatalog, adminData } from './admin.js';
 
 const API_BASE = (import.meta as any).env?.VITE_API_URL || '/api';
 
@@ -82,7 +83,7 @@ export const api = {
 
       const { data: dbUser } = await supabase
         .from('User')
-        .select('*, subscriptions:Subscription(*), purchases:Purchase(*)')
+        .select('id,email,name,phone,role,createdAt,subscriptions:Subscription(*),purchases:Purchase(*)')
         .eq('id', authData.user.id)
         .single();
 
@@ -118,12 +119,11 @@ export const api = {
       if (error) throw new Error(error.message);
 
       const role =
-        authData.user.app_metadata?.role ||
-        authData.user.user_metadata?.role;
+        authData.user.app_metadata?.role;
 
       const { data: dbUser } = await supabase
         .from('User')
-        .select('*')
+        .select('id,email,name,phone,role,createdAt')
         .eq('id', authData.user.id)
         .single();
 
@@ -250,6 +250,7 @@ export const api = {
     }) {
       // 1. Direct Supabase Query (fastest, zero 404s)
       try {
+        if (params?.includeDrafts) return adminCatalog.list<Track>('Track');
         let query = supabase.from('Track').select('*').eq('status', 'PUBLISHED');
         if (params?.category && params.category !== 'ALL') {
           query = query.ilike('category', params.category);
@@ -260,11 +261,12 @@ export const api = {
         if (params?.popular) {
           query = query.eq('isPopular', true);
         }
+        if (params?.subscriberOnly) query = query.eq('isSubscriberOnly', true);
         if (params?.featured) {
           query = query.eq('isFeatured', true);
         }
-        const { data: dbTracks, error: dbError } = await query.order('trackNumber', { ascending: true });
-        if (!dbError && dbTracks && dbTracks.length > 0) {
+        const { data: dbTracks, error: dbError } = await query.order('orderIndex', { ascending: true }).order('id');
+        if (!dbError && dbTracks) {
           let filtered = dbTracks as Track[];
           if (params?.search) {
             const s = params.search.toLowerCase();
@@ -277,7 +279,9 @@ export const api = {
           }
           return filtered;
         }
-      } catch {}
+      } catch (error) {
+        if (params?.includeDrafts) throw error;
+      }
 
       // 2. REST API endpoint fallback if API_BASE is configured
       if (API_BASE && API_BASE !== '/api') {
@@ -331,14 +335,15 @@ export const api = {
 
     async getBySlug(slug: string) {
       try {
-        const { data: track } = await supabase
+        const { data: track, error } = await supabase
           .from('Track')
           .select('*')
           .eq('slug', slug)
+          .eq('status', 'PUBLISHED')
           .maybeSingle();
 
-        if (track) {
-          return { track: track as Track, entitlement: { hasAccess: true, hasPurchased: false } };
+        if (!error) {
+          return { track: track as Track | null, entitlement: { hasAccess: true, hasPurchased: false } };
         }
       } catch {}
 
@@ -358,29 +363,15 @@ export const api = {
     },
 
     async create(trackData: Partial<Track>) {
-      const res = await fetch(`${API_BASE}/tracks`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(trackData),
-      });
-      return handleResponse<Track>(res);
+      return adminCatalog.save<Track>('Track', trackData);
     },
 
     async update(id: string, trackData: Partial<Track>) {
-      const res = await fetch(`${API_BASE}/tracks/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(trackData),
-      });
-      return handleResponse<Track>(res);
+      return adminCatalog.save<Track>('Track', trackData, id);
     },
 
     async delete(id: string) {
-      const res = await fetch(`${API_BASE}/tracks/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<{ message: string }>(res);
+      return adminCatalog.remove('Track', id);
     },
   },
 
@@ -392,9 +383,10 @@ export const api = {
           .from('Album')
           .select('*, tracks:Track(*)')
           .eq('status', 'PUBLISHED')
+          .eq('tracks.status', 'PUBLISHED')
           .order('releaseYear', { ascending: false });
 
-        if (!error && dbAlbums && dbAlbums.length > 0) {
+        if (!error && dbAlbums) {
           return dbAlbums as Album[];
         }
       } catch {}
@@ -416,14 +408,16 @@ export const api = {
 
     async getBySlug(slug: string) {
       try {
-        const { data: dbAlbum } = await supabase
+        const { data: dbAlbum, error } = await supabase
           .from('Album')
           .select('*, tracks:Track(*)')
           .eq('slug', slug)
+          .eq('status', 'PUBLISHED')
+          .eq('tracks.status', 'PUBLISHED')
           .maybeSingle();
 
-        if (dbAlbum) {
-          return dbAlbum as Album;
+        if (!error) {
+          return dbAlbum as Album | null;
         }
       } catch {}
 
@@ -442,29 +436,15 @@ export const api = {
     },
 
     async create(albumData: Partial<Album>) {
-      const res = await fetch(`${API_BASE}/albums`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(albumData),
-      });
-      return handleResponse<Album>(res);
+      return adminCatalog.save<Album>('Album', albumData);
     },
 
     async update(id: string, albumData: Partial<Album>) {
-      const res = await fetch(`${API_BASE}/albums/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(albumData),
-      });
-      return handleResponse<Album>(res);
+      return adminCatalog.save<Album>('Album', albumData, id);
     },
 
     async delete(id: string) {
-      const res = await fetch(`${API_BASE}/albums/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<{ message: string }>(res);
+      return adminCatalog.remove('Album', id);
     },
   },
 
@@ -476,9 +456,9 @@ export const api = {
           .from('Video')
           .select('*')
           .eq('status', 'PUBLISHED')
-          .order('publishedAt', { ascending: false });
+          .order('orderIndex', { ascending: true }).order('createdAt', { ascending: false });
 
-        if (!error && dbVideos && dbVideos.length > 0) {
+        if (!error && dbVideos) {
           return dbVideos as Video[];
         }
       } catch {}
@@ -499,29 +479,15 @@ export const api = {
     },
 
     async create(videoData: Partial<Video>) {
-      const res = await fetch(`${API_BASE}/videos`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(videoData),
-      });
-      return handleResponse<Video>(res);
+      return adminCatalog.save<Video>('Video', videoData);
     },
 
     async update(id: string, videoData: Partial<Video>) {
-      const res = await fetch(`${API_BASE}/videos/${id}`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(videoData),
-      });
-      return handleResponse<Video>(res);
+      return adminCatalog.save<Video>('Video', videoData, id);
     },
 
     async delete(id: string) {
-      const res = await fetch(`${API_BASE}/videos/${id}`, {
-        method: 'DELETE',
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<{ message: string }>(res);
+      return adminCatalog.remove('Video', id);
     },
   },
 
@@ -536,30 +502,9 @@ export const api = {
       return handleResponse<{ message: string; referenceNo: string; booking: any }>(res);
     },
 
-    async getAll(params?: { status?: string; search?: string; eventType?: string }) {
-      const query = new URLSearchParams();
-      if (params?.status) query.set('status', params.status);
-      if (params?.search) query.set('search', params.search);
-      if (params?.eventType) query.set('eventType', params.eventType);
-
-      const res = await fetch(`${API_BASE}/bookings?${query.toString()}`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<Booking[]>(res);
-    },
-
-    async updateStatus(id: string, data: { status?: string; internalNotes?: string }) {
-      const res = await fetch(`${API_BASE}/bookings/${id}/status`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-      });
-      return handleResponse<Booking>(res);
-    },
-
-    getExportCsvUrl() {
-      return `${API_BASE}/bookings/export/csv`;
-    },
+    getAll: adminData.getBookings,
+    updateStatus: adminData.updateBooking,
+    exportCsv: () => adminData.exportBookings(),
   },
 
   // Payments & Subscriptions (Cashfree, Instamojo & Unified Gateway)
@@ -648,7 +593,7 @@ export const api = {
     },
 
     async getOrder(orderId: string) {
-      const res = await fetch(`${API_BASE}/payments/order/${encodeURIComponent(orderId)}`);
+      const res = await fetch(`${API_BASE}/payments/order/${encodeURIComponent(orderId)}`, { headers: getAuthHeaders() });
       return handleResponse<{
         orderId: string;
         gateway: string;
@@ -763,74 +708,16 @@ export const api = {
     },
   },
 
-  // Admin
+  // Admin operations use the current Supabase session and database permissions.
   admin: {
-    async getStats() {
-      const res = await fetch(`${API_BASE}/admin/stats`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<AdminStats>(res);
-    },
-
-    async getUsers() {
-      const res = await fetch(`${API_BASE}/admin/users`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<any[]>(res);
-    },
-
-    async getPayments() {
-      const res = await fetch(`${API_BASE}/admin/payments`, {
-        headers: getAuthHeaders(),
-      });
-      return handleResponse<{
-        summary: {
-          totalSuccessful: number;
-          totalRevenuePaise: number;
-          totalRevenueRupees: number;
-          pendingPayments: number;
-          failedPayments: number;
-          byGateway: {
-            cashfree: { count: number; revenueRupees: number };
-            instamojo: { count: number; revenueRupees: number };
-          };
-        };
-        transactions: any[];
-        purchases: any[];
-        subscriptions: any[];
-      }>(res);
-    },
-
-    async getSettings() {
-      const res = await fetch(`${API_BASE}/admin/settings`);
-      return handleResponse<Record<string, string>>(res);
-    },
-
-    async updateSettings(settings: Record<string, string>) {
-      const res = await fetch(`${API_BASE}/admin/settings`, {
-        method: 'PUT',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(settings),
-      });
-      return handleResponse<{ message: string }>(res);
-    },
-
-    async approvePayment(data: { type: 'PURCHASE' | 'SUBSCRIPTION'; id: string }) {
-      const res = await fetch(`${API_BASE}/admin/approve-payment`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-      });
-      return handleResponse<{ success: boolean; message: string }>(res);
-    },
-
-    async rejectPayment(data: { type: 'PURCHASE' | 'SUBSCRIPTION'; id: string }) {
-      const res = await fetch(`${API_BASE}/admin/reject-payment`, {
-        method: 'POST',
-        headers: getAuthHeaders(),
-        body: JSON.stringify(data),
-      });
-      return handleResponse<{ success: boolean; message: string }>(res);
-    },
+    getStats: adminData.getStats,
+    getUsers: adminData.getUsers,
+    getPayments: adminData.getPayments,
+    getSettings: adminData.getSettings,
+    updateSettings: adminData.updateSettings,
+    approvePayment: (data: { type: 'PURCHASE' | 'SUBSCRIPTION'; id: string }) =>
+      adminData.reviewPayment(data.type, data.id, true),
+    rejectPayment: (data: { type: 'PURCHASE' | 'SUBSCRIPTION'; id: string }) =>
+      adminData.reviewPayment(data.type, data.id, false),
   },
 };

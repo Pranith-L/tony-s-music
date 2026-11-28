@@ -22,6 +22,10 @@ const migrationFiles = [
   '20261106100002_enable_rls_policies.sql',
   '20261106100003_payment_transaction_constraints.sql',
   '20261106100004_atomic_fulfillment_rpc.sql',
+  '20261128141925_secure_admin_panel.sql',
+  '20261128150841_security_hardening.sql',
+  '20261128154712_preserve_legacy_checkout.sql',
+  '20261128154717_finalize_profile_security.sql',
 ];
 
 async function applyMigrations() {

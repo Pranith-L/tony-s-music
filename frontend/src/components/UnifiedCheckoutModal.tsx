@@ -27,7 +27,7 @@ function checkUserAccess(u: User | null, isVip: boolean, trkId?: string): boolea
   }
   if (trkId) {
     return Boolean(
-      u.purchases?.some((p) => p.trackId === trkId || (p as any).track?.id === trkId) ||
+      u.purchases?.some((p) => p.status === 'SUCCESS' && (p.trackId === trkId || (p as any).track?.id === trkId)) ||
       (u as any).purchasedTrackIds?.includes(trkId)
     );
   }
@@ -99,6 +99,12 @@ export const UnifiedCheckoutModal: React.FC<UnifiedCheckoutModalProps> = ({
 
   const handleInitiatePayment = async () => {
     setErrorMessage(null);
+
+    // Purchases belong to a verified account.
+    if (!user) {
+      setErrorMessage('Please sign in to purchase and save access to your account.');
+      return;
+    }
 
     // Validation
     if (!customerEmail || !customerEmail.includes('@')) {

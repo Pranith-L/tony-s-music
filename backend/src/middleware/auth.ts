@@ -2,8 +2,9 @@ import { Request, Response, NextFunction } from 'express';
 import jwt from 'jsonwebtoken';
 import { prisma } from '../prisma.js';
 import { supabase } from '../supabase.js';
+import { signingSecret } from '../security.js';
 
-const JWT_SECRET = process.env.JWT_SECRET || 'sacred_light_jwt_secret_tony_prakash_2026_super_secure';
+const JWT_SECRET = signingSecret('JWT_SECRET');
 
 export interface AuthenticatedUser {
   id: string;
@@ -37,64 +38,29 @@ export function generateToken(user: AuthenticatedUser): string {
 export async function resolveUserFromToken(token: string): Promise<AuthenticatedUser | null> {
   if (!token) return null;
 
-  // 1. Try local JWT verification
+  // Resolve every verified identity against the current database role.
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    if (decoded && (decoded.id || decoded.email)) {
-      try {
-        const pUser = await prisma.user.findFirst({
-          where: {
-            OR: [
-              ...(decoded.id ? [{ id: decoded.id }] : []),
-              ...(decoded.email ? [{ email: decoded.email.toLowerCase().trim() }] : []),
-            ],
-          },
-          select: { id: true, email: true, name: true, role: true, avatar: true },
-        });
-        if (pUser) return pUser;
-      } catch {}
-
-      return {
-        id: decoded.id,
-        email: decoded.email,
-        name: decoded.name || 'User',
-        role: decoded.role || 'USER',
-      };
+    const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });
+    if (typeof decoded !== 'string' && typeof decoded.id === 'string') {
+      return await prisma.user.findUnique({
+        where: { id: decoded.id },
+        select: { id: true, email: true, name: true, role: true, avatar: true },
+      });
     }
   } catch {
-    // Local JWT verification failed; fall through to Supabase Auth token verification
+    // Supabase tokens use the project's own signing keys.
   }
 
-  // 2. Try Supabase Auth verification
   try {
-    const { data: supaAuth, error: supaErr } = await supabase.auth.getUser(token);
-    if (!supaErr && supaAuth?.user) {
-      const supaUser = supaAuth.user;
-      const email = supaUser.email?.toLowerCase().trim() || '';
-      try {
-        const pUser = await prisma.user.findFirst({
-          where: {
-            OR: [
-              { id: supaUser.id },
-              ...(email ? [{ email }] : []),
-            ],
-          },
-          select: { id: true, email: true, name: true, role: true, avatar: true },
-        });
-        if (pUser) return pUser;
-      } catch {}
-
-      const role = (supaUser.user_metadata?.role || 'USER').toUpperCase();
-      const name = supaUser.user_metadata?.name || supaUser.user_metadata?.full_name || email.split('@')[0] || 'User';
-      return {
-        id: supaUser.id,
-        email,
-        name,
-        role,
-        avatar: supaUser.user_metadata?.avatar_url || null,
-      };
-    }
-  } catch {}
+    const { data, error } = await supabase.auth.getUser(token);
+    if (error || !data.user) return null;
+    return await prisma.user.findUnique({
+      where: { id: data.user.id },
+      select: { id: true, email: true, name: true, role: true, avatar: true },
+    });
+  } catch {
+    return null;
+  }
 
   return null;
 }

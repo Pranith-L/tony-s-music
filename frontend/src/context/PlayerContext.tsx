@@ -221,7 +221,7 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
     }
     // Studio karaoke backing tracks require individual purchase (₹99 each)
     // The ₹299 One-Time Pass is exclusively for devotional songs and platform benefits
-    if (user?.purchases?.some((p) => p.trackId === track.id)) {
+    if (user?.purchases?.some((p) => p.status === 'SUCCESS' && p.trackId === track.id)) {
       return true;
     }
     return false;
@@ -409,13 +409,6 @@ export const PlayerProvider: React.FC<{ children: React.ReactNode }> = ({ childr
       const tracksToArchive: Track[] = [];
       if (prevTrack && prevTrack.id !== track.id) {
         tracksToArchive.push(prevTrack);
-      }
-      for (const pt of prevQueue) {
-        if (pt.id !== track.id && !newQueue.some((nt) => nt.id === pt.id)) {
-          if (!tracksToArchive.some((ta) => ta.id === pt.id)) {
-            tracksToArchive.push(pt);
-          }
-        }
       }
 
       if (tracksToArchive.length > 0) {

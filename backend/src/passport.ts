@@ -19,11 +19,12 @@ if (GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET) {
         clientSecret: GOOGLE_CLIENT_SECRET,
         callbackURL: GOOGLE_CALLBACK_URL,
         proxy: true,
+        state: true,
       },
       async (_accessToken, _refreshToken, profile, done) => {
         try {
           const email = profile.emails?.[0]?.value?.toLowerCase().trim();
-          if (!email) {
+          if (!email || (profile as any)._json?.email_verified !== true) {
             return done(new Error('No email found in Google profile'), undefined);
           }
 

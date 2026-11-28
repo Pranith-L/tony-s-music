@@ -5,6 +5,8 @@ import morgan from 'morgan';
 import cookieParser from 'cookie-parser';
 import session from 'express-session';
 import dotenv from 'dotenv';
+import { rateLimit } from 'express-rate-limit';
+import { signingSecret } from './security.js';
 import passport from './passport.js';
 
 import authRoutes from './routes/auth.routes.js';
@@ -45,6 +47,13 @@ app.use(
   })
 );
 
+app.use(['/api/auth', '/auth', '/api/payments', '/api/admin', '/api/downloads'], (_req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store');
+  next();
+});
+
+const authLimiter = rateLimit({ windowMs: 15 * 60 * 1000, limit: 20, standardHeaders: 'draft-7', legacyHeaders: false });
+app.use(['/api/auth/login', '/api/auth/admin-login', '/api/auth/register', '/api/auth/google', '/auth/login', '/auth/admin-login', '/auth/register', '/auth/google'], authLimiter);
 app.use(cookieParser());
 app.use(morgan('dev'));
 
@@ -70,7 +79,7 @@ app.use(
 // Express Session & Passport Middleware
 app.use(
   session({
-    secret: process.env.SESSION_SECRET || process.env.JWT_SECRET || 'tony_prakash_session_secret_2026',
+    secret: signingSecret('SESSION_SECRET'),
     resave: false,
     saveUninitialized: false,
     cookie: {
@@ -125,6 +134,13 @@ console.log('Serving audio files from:', songsDir);
 
 app.use(
   '/api/audio',
+  (req, res, next) => {
+    if (process.env.NODE_ENV === 'production') {
+      res.status(404).json({ error: 'Not found' });
+      return;
+    }
+    next();
+  },
   express.static(songsDir, {
     setHeaders: (res, filePath) => {
       if (filePath.endsWith('.wav')) {
@@ -140,7 +156,7 @@ app.use(
 // Global Error Handler
 app.use((err: any, _req: express.Request, res: express.Response, _next: express.NextFunction) => {
   console.error('Unhandled Server Error:', err);
-  res.status(500).json({ error: 'Internal Server Error', details: err?.message || 'Unknown error' });
+  res.status(500).json({ error: 'Internal Server Error' });
 });
 
 // Start Server

@@ -79,7 +79,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleMobileMenu }) => {
   ];
 
   return (
-    <header className="sticky top-0 z-20 w-full bg-white/95 dark:bg-[#121214]/95 backdrop-blur-xl border-b border-[#E5E5EA] dark:border-[#27272A] px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col gap-1.5 sm:gap-2">
+    <header className="sticky top-0 z-20 shrink-0 w-full bg-white/95 dark:bg-[#121214]/95 backdrop-blur-xl border-b border-[#E5E5EA] dark:border-[#27272A] px-3 sm:px-6 py-2 sm:py-2.5 flex flex-col gap-1.5 sm:gap-2">
       {/* Top Main Row - Balanced Equal Spacing for Brand, Search, and Profile */}
       <div className="flex items-center justify-between gap-3 sm:gap-4 w-full">
         {/* Mobile Brand Monogram */}
@@ -119,6 +119,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleMobileMenu }) => {
           <input
             type="text"
             placeholder="Search..."
+            aria-label="Search songs and albums"
             value={searchQuery}
             onChange={(e) => handleSearchChange(e.target.value)}
             className="w-full bg-[#F2F2F7] dark:bg-[#1C1C1E] hover:bg-white dark:hover:bg-[#252528] focus:bg-white dark:focus:bg-[#252528] text-xs sm:text-sm text-[#1D1D1F] dark:text-white placeholder-[#86868B] dark:placeholder-[#A1A1AA] rounded-full pl-8 sm:pl-9 pr-7 sm:pr-8 py-1.5 sm:py-2 border border-[#E5E5EA] dark:border-[#2C2C2E] focus:border-[#D4A017] focus:outline-none transition-all shadow-inner"
@@ -127,6 +128,7 @@ export const TopBar: React.FC<TopBarProps> = ({ onToggleMobileMenu }) => {
             <button
               type="button"
               onClick={clearSearch}
+              aria-label="Clear search"
               className="absolute right-2 text-[#86868B] hover:text-[#1D1D1F] dark:hover:text-white"
             >
               <X className="w-3.5 h-3.5" />

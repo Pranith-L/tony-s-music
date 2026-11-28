@@ -1,24 +1,39 @@
 import { Router, Response } from 'express';
 import bcrypt from 'bcryptjs';
-import jwt from 'jsonwebtoken';
+import { OAuth2Client } from 'google-auth-library';
 import { prisma } from '../prisma.js';
 import { generateToken, authenticateUser, AuthRequest } from '../middleware/auth.js';
 import passport from '../passport.js';
 import { findOrCreateGoogleUser, createLocalUser } from '../db.js';
 
 const router = Router();
+const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+
+async function verifiedGoogleIdentity(credential: string) {
+  const audience = process.env.GOOGLE_CLIENT_ID;
+  if (!audience || typeof credential !== 'string') throw new Error('Google credentials are required');
+  const ticket = await googleClient.verifyIdToken({ idToken: credential, audience });
+  const identity = ticket.getPayload();
+  if (!identity?.email || !identity.email_verified || !identity.sub) throw new Error('Verified Google email is required');
+  return identity;
+}
 
 // Register new user
 router.post('/register', async (req, res: Response) => {
   try {
     const { email, password, name, phone } = req.body;
 
-    if (!email || !password || !name) {
+    if (typeof email !== 'string' || typeof password !== 'string' || typeof name !== 'string' || !email.trim() || !name.trim()) {
       res.status(400).json({ error: 'Name, email, and password are required' });
       return;
     }
 
-    const existing = await prisma.user.findUnique({ where: { email } });
+    if (password.length < 8 || Buffer.byteLength(password, 'utf8') > 72) {
+      res.status(400).json({ error: 'Use a password with at least 8 characters and at most 72 bytes.' });
+      return;
+    }
+    const normalizedEmail = email.toLowerCase().trim();
+    const existing = await prisma.user.findUnique({ where: { email: normalizedEmail } });
     if (existing) {
       res.status(409).json({ error: 'An account with this email already exists' });
       return;
@@ -57,55 +72,12 @@ router.post('/register', async (req, res: Response) => {
 router.post('/login', async (req, res: Response) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       res.status(400).json({ error: 'Email and password are required' });
       return;
     }
 
-    // Direct official admin login check
     const normalizedEmail = email.toLowerCase().trim();
-    if (
-      normalizedEmail === 'tonyprakash.l@admin.in' &&
-      password === 'Tonyprakash@admin'
-    ) {
-      let adminUser = await prisma.user.findFirst({
-        where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
-      });
-
-      if (!adminUser) {
-        const salt = await bcrypt.genSalt(10);
-        const passwordHash = await bcrypt.hash('Tonyprakash@admin', salt);
-        adminUser = await prisma.user.create({
-          data: {
-            email: 'Tonyprakash.l@admin.in',
-            passwordHash,
-            name: 'Rev. Tony Prakash (Official Admin)',
-            role: 'ADMIN',
-          },
-        });
-      }
-
-      const safeUser = {
-        id: adminUser.id,
-        email: adminUser.email,
-        name: adminUser.name,
-        role: adminUser.role,
-      };
-
-      const token = generateToken(safeUser);
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
-      return res.json({
-        message: 'Logged in successfully as Admin',
-        user: safeUser,
-        token,
-      });
-    }
-
     const user = await prisma.user.findFirst({
       where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
     });
@@ -151,55 +123,12 @@ router.post('/login', async (req, res: Response) => {
 router.post('/admin-login', async (req, res: Response) => {
   try {
     const { email, password } = req.body;
-    if (!email || !password) {
+    if (typeof email !== 'string' || typeof password !== 'string' || !email || !password) {
       res.status(400).json({ error: 'Email and password are required' });
       return;
     }
 
     const normalizedEmail = email.toLowerCase().trim();
-
-    // Direct official admin authentication check
-    if (
-      normalizedEmail === 'tonyprakash.l@admin.in' &&
-      password === 'Tonyprakash@admin'
-    ) {
-      let adminUser = await prisma.user.findFirst({
-        where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
-      });
-
-      if (!adminUser) {
-        const salt = await bcrypt.genSalt(10);
-        const passwordHash = await bcrypt.hash('Tonyprakash@admin', salt);
-        adminUser = await prisma.user.create({
-          data: {
-            email: 'Tonyprakash.l@admin.in',
-            passwordHash,
-            name: 'Rev. Tony Prakash (Official Admin)',
-            role: 'ADMIN',
-          },
-        });
-      }
-
-      const safeUser = {
-        id: adminUser.id,
-        email: adminUser.email,
-        name: adminUser.name,
-        role: adminUser.role,
-      };
-
-      const token = generateToken(safeUser);
-      res.cookie('token', token, {
-        httpOnly: true,
-        secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
-        maxAge: 7 * 24 * 60 * 60 * 1000,
-      });
-      return res.json({
-        message: 'Admin access granted',
-        user: safeUser,
-        token,
-      });
-    }
 
     const user = await prisma.user.findFirst({
       where: { email: { equals: normalizedEmail, mode: 'insensitive' } },
@@ -351,7 +280,7 @@ router.get(
           maxAge: 7 * 24 * 60 * 60 * 1000,
         });
 
-        return res.redirect(`${clientUrl}/auth?oauth=success&token=${token}`);
+        return res.redirect(`${clientUrl}/auth?oauth=success#token=${encodeURIComponent(token)}`);
       });
     })(req, res, next);
   }
@@ -396,24 +325,11 @@ router.post('/google/code', async (req, res: Response) => {
     let googleId: string | undefined;
 
     if (tokenData.id_token) {
-      const decoded: any = jwt.decode(tokenData.id_token);
-      if (decoded && decoded.email) {
-        email = decoded.email;
-        name = decoded.name || decoded.given_name || 'Google User';
-        avatar = decoded.picture;
-        googleId = decoded.sub;
-      }
-    }
-
-    if (!email && tokenData.access_token) {
-      const userInfoRes = await fetch('https://www.googleapis.com/oauth2/v3/userinfo', {
-        headers: { Authorization: `Bearer ${tokenData.access_token}` },
-      });
-      const userInfo: any = await userInfoRes.json();
-      email = userInfo.email;
-      name = userInfo.name || userInfo.given_name || 'Google User';
-      avatar = userInfo.picture;
-      googleId = userInfo.sub;
+      const identity = await verifiedGoogleIdentity(tokenData.id_token);
+      email = identity.email;
+      name = identity.name || 'Google User';
+      avatar = identity.picture;
+      googleId = identity.sub;
     }
 
     if (!email) {
@@ -450,32 +366,22 @@ router.post('/google/code', async (req, res: Response) => {
 // Google OAuth verification & sign-in (credential or token)
 router.post('/google', async (req, res: Response) => {
   try {
-    const { credential, userInfo } = req.body;
-    let email: string | undefined;
-    let name: string | undefined;
-    let avatar: string | undefined;
-    let googleId: string | undefined;
-
-    if (credential) {
-      // Decode the Google ID token
-      const decoded: any = jwt.decode(credential);
-      if (decoded && decoded.email) {
-        email = decoded.email;
-        name = decoded.name || decoded.given_name || 'Google User';
-        avatar = decoded.picture;
-        googleId = decoded.sub;
-      }
-    } else if (userInfo) {
-      email = userInfo.email;
-      name = userInfo.name || 'Google User';
-      avatar = userInfo.picture;
-      googleId = userInfo.id || userInfo.sub;
-    }
-
-    if (!email) {
-      res.status(400).json({ error: 'Valid Google credential or email is required' });
+    const { credential } = req.body;
+    if (typeof credential !== 'string' || !credential) {
+      res.status(401).json({ error: 'A valid Google ID token is required' });
       return;
     }
+    let identity;
+    try {
+      identity = await verifiedGoogleIdentity(credential);
+    } catch {
+      res.status(401).json({ error: 'Invalid Google identity' });
+      return;
+    }
+    const email = identity.email!;
+    const name = identity.name;
+    const avatar = identity.picture;
+    const googleId = identity.sub;
 
     const safeUser = await findOrCreateGoogleUser({
       email,

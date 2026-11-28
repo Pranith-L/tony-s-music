@@ -21,7 +21,8 @@ async function runAuthTests() {
   console.log('====================================================');
 
   const adminEmail = 'Tonyprakash.l@admin.in';
-  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD || 'Tonyprakash@admin';
+  const adminPassword = process.env.ADMIN_INITIAL_PASSWORD;
+  if (!adminPassword) throw new Error('ADMIN_INITIAL_PASSWORD is required.');
 
   console.log(`\n[Test 1] Testing Administrator Sign-In: ${adminEmail}`);
   const { data: adminAuth, error: adminErr } = await client.auth.signInWithPassword({
@@ -38,7 +39,6 @@ async function runAuthTests() {
   console.log(`   User ID: ${adminAuth.user.id}`);
   console.log(`   Email: ${adminAuth.user.email}`);
   console.log(`   Role in metadata: ${adminAuth.user.user_metadata?.role || adminAuth.user.app_metadata?.role}`);
-  console.log(`   Access Token (first 25 chars): ${adminAuth.session.access_token.slice(0, 25)}...`);
   console.log(`   Refresh Token present: ${Boolean(adminAuth.session.refresh_token)}`);
   console.log(`   Expires In: ${adminAuth.session.expires_in} seconds (~${Math.round(adminAuth.session.expires_in / 3600)}h)`);
 
@@ -79,7 +79,6 @@ async function runAuthTests() {
     process.exit(1);
   }
   console.log('✅ Session refreshed successfully!');
-  console.log(`   New Access Token (first 25 chars): ${refreshed.session.access_token.slice(0, 25)}...`);
   console.log(`   New Refresh Token present: ${Boolean(refreshed.session.refresh_token)}`);
 
   console.log('\n[Test 5] Testing Regular User Registration & Session');

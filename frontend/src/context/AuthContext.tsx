@@ -8,12 +8,15 @@ interface AuthContextType {
   isLoading: boolean;
   isAdmin: boolean;
   isSubscriber: boolean;
+  isPasswordRecovery: boolean;
+  clearPasswordRecovery: () => void;
   login: (email: string, password: string) => Promise<void>;
   adminLogin: (email: string, password: string) => Promise<void>;
   loginWithGoogle: (data?: any) => Promise<void>;
   loginWithFacebook: (data?: any) => Promise<void>;
   register: (name: string, email: string, password: string, phone?: string) => Promise<void>;
   resetPassword: (email: string) => Promise<void>;
+  updatePassword: (newPassword: string) => Promise<void>;
   logout: () => Promise<void>;
   refreshUser: () => Promise<User | null>;
   setAuthToken: (token: string) => Promise<void>;
@@ -25,6 +28,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [user, setUser] = useState<User | null>(null);
   const [token, setToken] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(false);
 
   const loadProfile = async (userId: string, accessToken: string) => {
     try {
@@ -47,7 +51,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
             email: authUser.user.email || '',
             name: authUser.user.user_metadata?.name || authUser.user.user_metadata?.full_name || 'Listener',
             phone: authUser.user.phone || authUser.user.user_metadata?.phone || null,
-            role: (authUser.user.app_metadata?.role || authUser.user.user_metadata?.role || 'USER') as any,
+            role: (authUser.user.app_metadata?.role || 'USER') as any,
             isSubscriberActive: false,
             activeSubscription: null,
             purchases: [],
@@ -105,14 +109,29 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     // 2. Reactive subscription to Supabase Auth state changes
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange(async (event, session) => {
+    } = supabase.auth.onAuthStateChange((event, session) => {
       if (!mounted) return;
-      if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
-        await loadProfile(session.user.id, session.access_token);
-        setIsLoading(false);
+      if (event === 'PASSWORD_RECOVERY') {
+        setIsPasswordRecovery(true);
+        if (session?.user) {
+          setTimeout(() => {
+            if (!mounted) return;
+            void loadProfile(session.user.id, session.access_token).finally(() => {
+              if (mounted) setIsLoading(false);
+            });
+          }, 0);
+        }
+      } else if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED' || event === 'USER_UPDATED')) {
+        setTimeout(() => {
+          if (!mounted) return;
+          void loadProfile(session.user.id, session.access_token).finally(() => {
+            if (mounted) setIsLoading(false);
+          });
+        }, 0);
       } else if (event === 'SIGNED_OUT') {
         setUser(null);
         setToken(null);
+        setIsPasswordRecovery(false);
         setIsLoading(false);
       }
     });
@@ -157,8 +176,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     if (data.session) {
       await loadProfile(data.session.user.id, data.session.access_token);
       const role =
-        data.user.app_metadata?.role ||
-        data.user.user_metadata?.role;
+        data.user.app_metadata?.role;
 
       if (role !== 'ADMIN') {
         const { data: dbUser } = await supabase.from('User').select('role').eq('id', data.user.id).single();
@@ -237,6 +255,20 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     }
   };
 
+  const updatePassword = async (newPassword: string) => {
+    setIsLoading(true);
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setIsLoading(false);
+    if (error) {
+      throw new Error(error.message);
+    }
+    setIsPasswordRecovery(false);
+  };
+
+  const clearPasswordRecovery = () => {
+    setIsPasswordRecovery(false);
+  };
+
   const logout = async () => {
     try {
       await supabase.auth.signOut();
@@ -245,6 +277,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     } finally {
       setUser(null);
       setToken(null);
+      setIsPasswordRecovery(false);
     }
   };
 
@@ -275,12 +308,15 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         isLoading,
         isAdmin,
         isSubscriber,
+        isPasswordRecovery,
+        clearPasswordRecovery,
         login,
         adminLogin,
         loginWithGoogle,
         loginWithFacebook,
         register,
         resetPassword,
+        updatePassword,
         logout,
         refreshUser,
         setAuthToken,

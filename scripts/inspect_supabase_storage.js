@@ -1,10 +1,13 @@
-const { PrismaClient } = require('H:/new project/backend/node_modules/@prisma/client');
+const path = require('node:path');
+require('../backend/node_modules/dotenv').config({ path: path.join(__dirname, '../backend/.env'), quiet: true });
+if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is required.');
+const { PrismaClient } = require('../backend/node_modules/@prisma/client');
 const fs = require('fs');
 
 const prisma = new PrismaClient({
   datasources: {
     db: {
-      url: "postgresql://postgres.mrehomunxqccvcwpkwxd:Tonyprakash.l%40123@aws-0-ap-northeast-1.pooler.supabase.com:6543/postgres?sslmode=require&pgbouncer=true"
+      url: process.env.DATABASE_URL
     }
   }
 });
