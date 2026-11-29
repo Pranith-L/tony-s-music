@@ -341,7 +341,7 @@ export const BookingsPage: React.FC = () => {
                   For urgent coordination or to confirm dates directly with Bro. Tony Prakash’s ministry team:
                 </p>
                 <a
-                  href="https://wa.me/919440100000?text=Praise%20the%20Lord%20Bro.%20Tony%20Prakash%2C%20we%20would%20like%20to%20invite%20you%20for%20our%20worship%20gathering."
+                  href="https://wa.me/919841345007?text=Praise%20the%20Lord%20Bro.%20Tony%20Prakash%2C%20we%20would%20like%20to%20invite%20you%20for%20our%20worship%20gathering."
                   target="_blank"
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-2 w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs uppercase tracking-wider transition-colors shadow"
