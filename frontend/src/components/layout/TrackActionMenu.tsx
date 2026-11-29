@@ -335,7 +335,7 @@ export const TrackActionMenu: React.FC<TrackActionMenuProps> = ({
                     className="w-full px-3.5 py-2 hover:bg-[#FEE2E2]/60 dark:hover:bg-white/10 flex items-center gap-2.5 text-[#FA243C] font-semibold transition-colors"
                   >
                     <Lock className="w-4 h-4" />
-                    <span>Unlock Studio Track (₹1)</span>
+                    <span>Unlock Studio Track (₹99)</span>
                   </button>
                 )
               ) : isSubscriber ? (
@@ -379,7 +379,7 @@ export const TrackActionMenu: React.FC<TrackActionMenuProps> = ({
                   className="w-full px-3.5 py-2 hover:bg-[#FEE2E2]/60 dark:hover:bg-white/10 flex items-center gap-2.5 text-[#D4A017] font-semibold transition-colors"
                 >
                   <Lock className="w-4 h-4 text-[#D4A017]" />
-                  <span>VIP Pass (₹1) to Download</span>
+                  <span>VIP Pass (₹299) to Download</span>
                 </button>
               )}
 

@@ -193,7 +193,7 @@ export const UnifiedCheckoutModal: React.FC<UnifiedCheckoutModalProps> = ({
             if (onSuccess) onSuccess();
           } else {
             setStatusState('FAILED');
-            setErrorMessage(lastMsg || 'Payment is being processed by your bank. If ₹1 was debited, please click "Verify Payment" below.');
+            setErrorMessage(lastMsg || `Payment is being processed by your bank. If ₹${priceRupees} was debited, please click "Verify Payment" below.`);
           }
         }
       } else if (selectedGateway === 'INSTAMOJO') {

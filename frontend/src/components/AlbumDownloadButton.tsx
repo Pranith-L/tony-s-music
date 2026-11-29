@@ -92,7 +92,7 @@ export const AlbumDownloadButton: React.FC<AlbumDownloadButtonProps> = ({
             title={
               isSubscriber
                 ? 'Download full album for offline in-app playback'
-                : "Tony's VIP Lifetime Pass (₹1 Live Test) required to download full album offline"
+                : "Tony's VIP Lifetime Pass (₹299) required to download full album offline"
             }
           >
             <div className="relative flex items-center">
@@ -146,14 +146,14 @@ export const AlbumDownloadButton: React.FC<AlbumDownloadButtonProps> = ({
           title={
             isSubscriber
               ? 'Download all songs in this album to your device for offline in-app playback'
-              : "Unlock Tony's VIP Lifetime Pass (₹1 Live Test) to download full album offline"
+              : "Unlock Tony's VIP Lifetime Pass (₹299) to download full album offline"
           }
         >
           {isSubscriber ? <Download className="w-4 h-4" /> : <Lock className="w-4 h-4 text-[#0E0305]" />}
           <span>
             {isSubscriber
               ? `Download Full Album (${tracks.length} Songs Offline)`
-              : `Unlock VIP Pass (₹1) to Download Album (${tracks.length} Songs)`}
+              : `Unlock VIP Pass (₹299) to Download Album (${tracks.length} Songs)`}
           </span>
         </button>
       )}
