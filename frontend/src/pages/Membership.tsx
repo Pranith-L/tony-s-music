@@ -63,7 +63,19 @@ export const MembershipPage: React.FC = () => {
       <SEO
         title="Songs One-Time Pass (₹299) — Rev. Tony Prakash"
         description="Get Tony's One-Time Lifetime Pass for ₹299. Unlock unlimited skips, infinite queue, full devotional vocal songs master WAV downloads with zero recurring fees."
-        canonical="https://tonyprakash.com/membership"
+        canonical="https://tony-prakash-music.vercel.app/membership"
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@type': 'FAQPage',
+          mainEntity: faqs.map((faq) => ({
+            '@type': 'Question',
+            name: faq.q,
+            acceptedAnswer: {
+              '@type': 'Answer',
+              text: faq.a,
+            },
+          })),
+        }}
       />
       {/* Header */}
       <div className="text-center space-y-3 max-w-2xl mx-auto">

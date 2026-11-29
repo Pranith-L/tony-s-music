@@ -14,6 +14,7 @@ import {
   Users,
 } from 'lucide-react';
 import { api } from '../services/api.js';
+import { SEO } from '../components/SEO.js';
 
 export const BookingsPage: React.FC = () => {
   const [formData, setFormData] = useState({
@@ -65,6 +66,11 @@ export const BookingsPage: React.FC = () => {
 
   return (
     <div className="space-y-10 max-w-4xl mx-auto">
+      <SEO
+        title="Invite Rev. Tony Prakash — Worship Concert & Ministry Bookings"
+        description="Invite Rev. Tony Prakash for church anniversaries, revival conventions, and gospel worship concerts."
+        canonical="https://tony-prakash-music.vercel.app/bookings"
+      />
       <div className="max-w-4xl mx-auto space-y-12">
         {/* Pastoral Greeting & Header */}
         <div className="text-center space-y-3">

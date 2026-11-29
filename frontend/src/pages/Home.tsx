@@ -163,7 +163,7 @@ export const Home: React.FC = () => {
       <SEO
         title="Tony's Music — Rev. Tony Prakash | Telugu Christian Devotional Sanctuary"
         description="Official Christian devotional music platform of Rev. Tony Prakash. Listen to 71+ Telugu gospel songs, download studio backing tracks at ₹99, stream albums, watch worship videos, and get One-Time Pass."
-        canonical="https://tonyprakash.com/"
+        canonical="https://tony-prakash-music.vercel.app/"
       />
       {/* ================= 1. GREETING & QUICK PLAY GRID ================= */}
       <section className="space-y-4">

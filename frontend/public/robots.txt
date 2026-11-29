@@ -1,4 +1,4 @@
-# robots.txt for Tony's Music Platform (https://tonyprakash.com)
+# robots.txt for Tony's Music Platform (https://tony-prakash-music.vercel.app)
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -6,4 +6,4 @@ Disallow: /api/admin
 Disallow: /api/auth
 
 # Sitemaps
-Sitemap: https://tonyprakash.com/sitemap.xml
+Sitemap: https://tony-prakash-music.vercel.app/sitemap.xml

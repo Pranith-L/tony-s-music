@@ -4,6 +4,7 @@ import { Disc3, Play, ChevronRight, Sparkles } from 'lucide-react';
 import { Album } from '../types/index.js';
 import { api } from '../services/api.js';
 import { AlbumDownloadButton } from '../components/AlbumDownloadButton.js';
+import { SEO } from '../components/SEO.js';
 
 export const AlbumsPage: React.FC = () => {
   const [albums, setAlbums] = useState<Album[]>([]);
@@ -25,6 +26,11 @@ export const AlbumsPage: React.FC = () => {
 
   return (
     <div className="space-y-8 max-w-[1600px] mx-auto">
+      <SEO
+        title="Telugu Devotional Albums — Rev. Tony Prakash"
+        description="Explore official Telugu Christian devotional albums by Rev. Tony Prakash including Naa Aasha, Nee Sannidhi, and Neetho."
+        canonical="https://tony-prakash-music.vercel.app/albums"
+      />
       {/* Header */}
       <div className="space-y-2">
         <div className="inline-flex items-center gap-2 text-xs uppercase tracking-widest text-[#D4A017] font-semibold font-mono">

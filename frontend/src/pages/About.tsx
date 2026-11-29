@@ -1,12 +1,18 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Sparkles, Youtube, Heart, Music, Mic, BookOpen, Quote, Calendar, ArrowRight } from 'lucide-react';
+import { SEO } from '../components/SEO.js';
 
 export const AboutPage: React.FC = () => {
   const [lang, setLang] = useState<'EN' | 'TE'>('EN');
 
   return (
     <div className="space-y-12 max-w-[1400px] mx-auto">
+      <SEO
+        title="About Rev. Tony Prakash — Ministry & Biography"
+        description="Read the 30-year gospel music ministry journey and biography of Rev. Tony Prakash, Telugu Christian worship leader, composer, and singer."
+        canonical="https://tony-prakash-music.vercel.app/about"
+      />
       <div className="max-w-5xl mx-auto space-y-16">
         {/* Editorial Masthead with Language Switcher */}
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-6 border-b border-sacred-gold/15 pb-8">

@@ -21,6 +21,7 @@ import { LyricsModal } from '../components/LyricsModal.js';
 import { TrackActionMenu } from '../components/layout/TrackActionMenu.js';
 import { AlbumDownloadButton } from '../components/AlbumDownloadButton.js';
 import { DownloadButton } from '../components/DownloadButton.js';
+import { SEO } from '../components/SEO.js';
 
 export const AlbumDetailPage: React.FC = () => {
   const { slug } = useParams<{ slug: string }>();
@@ -97,7 +98,39 @@ export const AlbumDetailPage: React.FC = () => {
 
   return (
     <div className="space-y-8 max-w-[1600px] mx-auto">
-      {/* Back to Albums Link */}
+      <SEO
+        title={`${album.titleEnglish} — Album by Rev. Tony Prakash`}
+        description={album.description || `Listen to ${album.titleEnglish} by Rev. Tony Prakash for free with full Telugu lyrics.`}
+        canonical={`https://tony-prakash-music.vercel.app/albums/${album.id}`}
+        ogImage={album.coverImage ? `https://tony-prakash-music.vercel.app${album.coverImage}` : undefined}
+        jsonLd={{
+          '@context': 'https://schema.org',
+          '@graph': [
+            {
+              '@type': 'BreadcrumbList',
+              itemListElement: [
+                { '@type': 'ListItem', position: 1, name: 'Home', item: 'https://tony-prakash-music.vercel.app/' },
+                { '@type': 'ListItem', position: 2, name: 'Albums', item: 'https://tony-prakash-music.vercel.app/albums' },
+                { '@type': 'ListItem', position: 3, name: album.titleEnglish, item: `https://tony-prakash-music.vercel.app/albums/${album.id}` },
+              ],
+            },
+            {
+              '@type': 'MusicAlbum',
+              name: album.titleEnglish,
+              byArtist: { '@type': 'MusicGroup', name: 'Rev. Tony Prakash' },
+              numTracks: tracks.length,
+            },
+          ],
+        }}
+      />
+      {/* Breadcrumb & Back to Albums */}
+      <nav aria-label="Breadcrumb" className="flex items-center gap-2 text-xs text-[#86868B]">
+        <Link to="/" className="hover:text-[#FA243C] transition-colors">Home</Link>
+        <span>/</span>
+        <Link to="/albums" className="hover:text-[#FA243C] transition-colors">Albums</Link>
+        <span>/</span>
+        <span className="text-[#1D1D1F] dark:text-white font-medium truncate">{album.titleEnglish}</span>
+      </nav>
       <Link
         to="/albums"
         className="inline-flex items-center gap-1.5 text-xs text-[#86868B] hover:text-[#FA243C] transition-colors"

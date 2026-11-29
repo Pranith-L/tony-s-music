@@ -155,7 +155,7 @@ export const MusicPage: React.FC = () => {
       <SEO
         title="Devotional Songs (భక్తి గీతాలు) — Rev. Tony Prakash"
         description="Stream all 114+ Telugu Christian devotional and worship songs by Rev. Tony Prakash for free. High-definition stereo streaming and verified Telugu lyrics."
-        canonical="https://tonyprakash.com/music"
+        canonical="https://tony-prakash-music.vercel.app/music"
       />
       {/* 1. Dedicated Section Navigation Switcher */}
       <div className="p-4 sm:p-5 rounded-2xl bg-white border border-[#E5E5EA] shadow-sm flex flex-col sm:flex-row flex-wrap items-center justify-between gap-4">

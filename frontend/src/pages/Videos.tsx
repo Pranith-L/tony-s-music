@@ -88,7 +88,7 @@ export const VideosPage: React.FC = () => {
       <SEO
         title="Official Worship & Devotional Videos — Rev. Tony Prakash"
         description="Watch all official gospel releases, worship concerts, and spiritual songs posted by Rev. Tony Prakash. High-definition YouTube embeds and live praise sessions."
-        canonical="https://tonyprakash.com/videos"
+        canonical="https://tony-prakash-music.vercel.app/videos"
       />
       {/* Header */}
       <div className="flex flex-col md:flex-row flex-wrap md:items-end justify-between gap-4">

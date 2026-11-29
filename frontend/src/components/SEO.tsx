@@ -7,6 +7,7 @@ interface SEOProps {
   canonical?: string;
   ogType?: string;
   ogImage?: string;
+  jsonLd?: Record<string, any> | Array<Record<string, any>>;
 }
 
 export const SEO: React.FC<SEOProps> = ({
@@ -15,7 +16,8 @@ export const SEO: React.FC<SEOProps> = ({
   keywords,
   canonical,
   ogType = 'website',
-  ogImage = 'https://tonyprakash.com/hero_tony_prakash.png',
+  ogImage = 'https://tony-prakash-music.vercel.app/hero_tony_prakash.png',
+  jsonLd,
 }) => {
   useEffect(() => {
     // 1. Update document title
@@ -51,7 +53,7 @@ export const SEO: React.FC<SEOProps> = ({
     setMetaTag('property', 'og:image', ogImage);
     setMetaTag('name', 'twitter:image', ogImage);
 
-    // 3. Update canonical link
+    // 3. Update canonical link and og:url / twitter:url
     if (canonical) {
       let link = document.querySelector('link[rel="canonical"]');
       if (!link) {
@@ -60,8 +62,30 @@ export const SEO: React.FC<SEOProps> = ({
         document.head.appendChild(link);
       }
       link.setAttribute('href', canonical);
+      setMetaTag('property', 'og:url', canonical);
+      setMetaTag('name', 'twitter:url', canonical);
     }
-  }, [title, description, keywords, canonical, ogType, ogImage]);
+
+    // 4. Optional page-level JSON-LD structured data (FAQPage, BreadcrumbList, MusicAlbum)
+    const scriptId = 'dynamic-seo-jsonld';
+    let jsonLdScript = document.getElementById(scriptId) as HTMLScriptElement | null;
+    if (jsonLd) {
+      if (!jsonLdScript) {
+        jsonLdScript = document.createElement('script');
+        jsonLdScript.id = scriptId;
+        jsonLdScript.type = 'application/ld+json';
+        document.head.appendChild(jsonLdScript);
+      }
+      jsonLdScript.textContent = JSON.stringify(jsonLd);
+    } else if (jsonLdScript) {
+      jsonLdScript.remove();
+    }
+
+    return () => {
+      const existing = document.getElementById(scriptId);
+      if (existing) existing.remove();
+    };
+  }, [title, description, keywords, canonical, ogType, ogImage, jsonLd]);
 
   return null;
 };

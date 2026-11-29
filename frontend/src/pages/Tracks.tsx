@@ -124,7 +124,7 @@ export const TracksPage: React.FC = () => {
       <SEO
         title="Studio Backing Tracks (మైనస్-వన్ / కారౌకే) — Rev. Tony Prakash"
         description="Official Telugu Christian backing tracks (minus-one / karaoke) for church choirs, gospel concerts, and solo singing. Instant ₹99 purchase with 24-bit studio WAV download."
-        canonical="https://tonyprakash.com/tracks"
+        canonical="https://tony-prakash-music.vercel.app/tracks"
       />
       {/* 1. Page Header with Visual Distinction */}
       <div className="relative rounded-3xl p-6 sm:p-10 bg-gradient-to-r from-red-50/60 via-white to-amber-50/50 border border-[#E5E5EA] shadow-apple-card overflow-hidden">
