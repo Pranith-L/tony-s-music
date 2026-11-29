@@ -46,7 +46,7 @@ export const MembershipPage: React.FC = () => {
     },
     {
       q: 'Will listening to devotional songs remain free?',
-      a: 'Yes. All 68 Telugu devotional vocal songs are completely free for everyone to listen to. Free users have standard free limits (6 skips per day), while VIP members enjoy infinite skips and downloads.',
+      a: 'Yes. All 114 Telugu devotional vocal songs are completely free for everyone to listen to. Free users have standard free limits (6 skips per day), while VIP members enjoy infinite skips and downloads.',
     },
     {
       q: 'Does the One-Time Pass include karaoke/backing tracks?',
@@ -99,7 +99,7 @@ export const MembershipPage: React.FC = () => {
         <div className="flex items-center gap-2.5 text-left">
           <Sparkles className="w-4 h-4 text-[#D4A017] shrink-0" />
           <div>
-            <span className="font-bold text-[#D4A017] block sm:inline">All 68 Devotional Songs are 100% Free to Stream! </span>
+            <span className="font-bold text-[#D4A017] block sm:inline">All 114 Devotional Songs are 100% Free to Stream! </span>
             <span className="text-gray-300 text-[11px]">VIP Pass grants master WAV downloads, infinite skips, and ad-free offline access.</span>
           </div>
         </div>
@@ -136,7 +136,7 @@ export const MembershipPage: React.FC = () => {
             <ul className="space-y-3 text-xs text-[#86868B]">
               <li className="flex items-center gap-2.5">
                 <Check className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>Stream all 68 Devotional Songs in full</span>
+                <span>Stream all 114 Devotional Songs in full</span>
               </li>
               <li className="flex items-center gap-2.5">
                 <Check className="w-4 h-4 text-emerald-400 shrink-0" />

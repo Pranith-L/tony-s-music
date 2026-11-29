@@ -98,7 +98,7 @@ export const PaymentsPausedModal: React.FC<PaymentsPausedModalProps> = ({
           <div className="p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 space-y-1.5">
             <div className="flex items-center gap-2 text-emerald-400 font-bold text-xs">
               <Music className="w-4 h-4 shrink-0" />
-              <span>All 68 Devotional Songs are 100% Free to Stream!</span>
+              <span>All 114 Devotional Songs are 100% Free to Stream!</span>
             </div>
             <p className="text-xs text-emerald-200/90 leading-relaxed font-normal">
               You do not need to make any payment to listen to Rev. Tony Prakash's Telugu Christian devotional songs. Every single vocal song is freely accessible for everyone to enjoy and worship.

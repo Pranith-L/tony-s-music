@@ -92,7 +92,7 @@ export const UnifiedCheckoutModal: React.FC<UnifiedCheckoutModalProps> = ({
     : 'Studio Minus-One Track';
 
   const itemSubtitle = isVipPass
-    ? 'Lifetime Access: All 68 Devotional Songs Master WAV Downloads & Infinite Skips'
+    ? 'Lifetime Access: All 114 Devotional Songs Master WAV Downloads & Infinite Skips'
     : track?.titleTelugu
     ? `${track.titleTelugu} (Studio Minus-One / Karaoke Track)`
     : 'Studio Minus-One Karaoke Track for Church & Solo Singing';
@@ -405,7 +405,7 @@ export const UnifiedCheckoutModal: React.FC<UnifiedCheckoutModalProps> = ({
               {/* Free devotional songs reassurance notice */}
               <div className="p-3 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center gap-2.5 text-xs text-emerald-300">
                 <Music className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span>All 68 Telugu devotional songs remain 100% free to stream anytime!</span>
+                <span>All 114 Telugu devotional songs remain 100% free to stream anytime!</span>
               </div>
 
               {/* Payment Gateway Card: Official Cashfree Gateway */}

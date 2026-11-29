@@ -386,7 +386,7 @@ export const AuthPage: React.FC = () => {
 
         {showForgotNotice && (
           <div className="p-3 rounded-xl bg-amber-50 border border-amber-300 text-amber-800 text-xs">
-            Password reset link sent to your email. You can also contact support or login as official admin.
+            Password reset link sent to your email. Please check your inbox and spam folder, or contact support if you need help.
           </div>
         )}
 

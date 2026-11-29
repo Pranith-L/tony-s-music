@@ -85,7 +85,7 @@ export const MusicPage: React.FC = () => {
   }, []);
 
   const categories = [
-    { id: 'ALL', en: 'All Devotional Songs (68)', te: 'సమగ్ర కీర్తనలు' },
+    { id: 'ALL', en: `All Devotional Songs (${tracks.length || 114})`, te: 'సమగ్ర కీర్తనలు' },
     { id: 'DOWNLOADED', en: `Offline Downloaded (${downloadedTrackIds.size})`, te: 'ఆఫ్‌లైన్ పాటలు' },
     { id: 'Worship', en: 'Praise & Worship', te: 'ఆరాధన' },
     { id: 'Devotional', en: 'Devotional Hymns', te: 'కీర్తనలు' },
@@ -154,7 +154,7 @@ export const MusicPage: React.FC = () => {
     <div className="space-y-8 max-w-[1600px] mx-auto pb-12">
       <SEO
         title="Devotional Songs (భక్తి గీతాలు) — Rev. Tony Prakash"
-        description="Stream all 68+ Telugu Christian devotional and worship songs by Rev. Tony Prakash for free. High-definition stereo streaming and verified Telugu lyrics."
+        description="Stream all 114+ Telugu Christian devotional and worship songs by Rev. Tony Prakash for free. High-definition stereo streaming and verified Telugu lyrics."
         canonical="https://tonyprakash.com/music"
       />
       {/* 1. Dedicated Section Navigation Switcher */}
@@ -168,7 +168,7 @@ export const MusicPage: React.FC = () => {
               Devotional Vocal Songs • 100% Free Full Listening
             </h3>
             <p className="text-xs text-[#86868B]">
-              Rev. Tony Prakash's 68 spiritual songs are free to stream anytime.
+              Rev. Tony Prakash's {tracks.length || 114} spiritual songs are free to stream anytime.
             </p>
           </div>
         </div>
@@ -194,7 +194,7 @@ export const MusicPage: React.FC = () => {
             <p className="text-xs sm:text-sm text-[#D4A017]">
               {isLikedFilter
                 ? 'మీరు ఇష్టపడిన భక్తి గీతాల సమాహారం'
-                : 'దైవజనులు టోనీ ప్రకాష్ సమగ్ర భక్తి గీతాలు (All 68 Vocal Devotionals — Free to Listen)'}
+                : `దైవజనులు టోనీ ప్రకాష్ సమగ్ర భక్తి గీతాలు (All ${tracks.length || 114} Vocal Devotionals — Free to Listen)`}
             </p>
           </div>
         </div>

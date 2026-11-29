@@ -73,15 +73,15 @@ export const Home: React.FC = () => {
   const greeting = getGreeting();
   const [activeMood, setActiveMood] = useState<string>('ALL');
 
+  const vocalTracks = tracks.filter((t) => !t.isTrack);
+  const studioBackingTracks = tracks.filter((t) => t.isTrack);
+
   const moodChips = [
-    { id: 'ALL', en: 'All Devotional Songs', te: 'అన్నీ (68)' },
+    { id: 'ALL', en: 'All Devotional Songs', te: `అన్నీ (${vocalTracks.length || 114})` },
     { id: 'WORSHIP', en: 'Praise & Worship', te: 'ఆరాధన' },
     { id: 'CALVARY', en: 'Calvary Meditations', te: 'సిలువ ధ్యానములు' },
     { id: 'HYMNS', en: 'Acoustic Devotionals', te: 'కీర్తనలు' },
   ];
-
-  const vocalTracks = tracks.filter((t) => !t.isTrack);
-  const studioBackingTracks = tracks.filter((t) => t.isTrack);
 
   const moodFilteredTracks =
     activeMood === 'WORSHIP'
@@ -298,22 +298,22 @@ export const Home: React.FC = () => {
             </div>
 
             <p className="text-xs sm:text-sm text-[#86868B] leading-relaxed max-w-xl">
-              Spreading the gospel of Jesus Christ through anointed melody, biblical truth, and heartfelt worship for over 30 years. Stream 68+ soul-lifting devotional hymns and 57 studio minus-one backing tracks.
+              Spreading the gospel of Jesus Christ through anointed melody, biblical truth, and heartfelt worship for over 30 years. Stream {vocalTracks.length || 114} soul-lifting devotional hymns and {studioBackingTracks.length || 57} studio minus-one backing tracks.
             </p>
 
             {/* Ministry Stats Ribbon */}
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-1 max-w-lg">
               <div className="p-2.5 rounded-xl bg-white border border-[#E5E5EA] text-center shadow-sm">
-                <span className="block font-mono text-base font-bold text-[#1D1D1F]">125+</span>
+                <span className="block font-mono text-base font-bold text-[#1D1D1F]">{tracks.length || 171}</span>
                 <span className="text-[10px] text-[#86868B] uppercase tracking-wider font-semibold">Total Tracks</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-[#E5E5EA] text-center shadow-sm">
-                <span className="block font-mono text-base font-bold text-[#D4A017]">57</span>
+                <span className="block font-mono text-base font-bold text-[#D4A017]">{studioBackingTracks.length || 57}</span>
                 <span className="text-[10px] text-[#D4A017] uppercase tracking-wider font-semibold">Tracks • ₹99</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-[#E5E5EA] text-center shadow-sm">
-                <span className="block font-mono text-base font-bold text-[#FA243C]">68</span>
-                <span className="text-[10px] text-[#FA243C] uppercase tracking-wider font-semibold">VIP Hymns</span>
+                <span className="block font-mono text-base font-bold text-[#FA243C]">{vocalTracks.length || 114}</span>
+                <span className="text-[10px] text-[#FA243C] uppercase tracking-wider font-semibold">Free Hymns</span>
               </div>
               <div className="p-2.5 rounded-xl bg-white border border-[#E5E5EA] text-center shadow-sm">
                 <span className="block font-mono text-base font-bold text-[#1D1D1F]">320k</span>
@@ -378,7 +378,7 @@ export const Home: React.FC = () => {
               Popular Devotional Songs
             </h3>
             <p className="font-telugu text-xs text-[#D4A017]">
-              భక్తుల ఆదరణ పొందిన కీర్తనలు • ఉచిత ఆరాధనా శ్రవణం (All 68 Songs Free to Listen)
+              భక్తుల ఆదరణ పొందిన కీర్తనలు • ఉచిత ఆరాధనా శ్రవణం (All {vocalTracks.length || 114} Songs Free to Listen)
             </p>
           </div>
 
@@ -386,7 +386,7 @@ export const Home: React.FC = () => {
             to="/music"
             className="text-xs font-semibold text-[#FA243C] hover:underline flex items-center gap-1 self-start sm:self-auto"
           >
-            <span>Explore all 68 devotional songs</span>
+            <span>Explore all {vocalTracks.length || 114} devotional songs</span>
             <ChevronRight className="w-4 h-4" />
           </Link>
         </div>
